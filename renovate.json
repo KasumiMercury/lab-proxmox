@@ -54,6 +54,33 @@
       ],
       "datasourceTemplate": "custom.grafana-dashboards",
       "versioningTemplate": "regex:^(?<major>\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Talos version of the Talos clusters (Terraform) and of the VM template (task proxmox:talos-template)",
+      "managerFilePatterns": [
+        "/^terraform/environments/[^/]+/[^/]+\\.auto\\.tfvars$/",
+        "/^Taskfile\\.yml$/"
+      ],
+      "matchStrings": [
+        "talos_version\\s*=\\s*\"(?<currentValue>[^\"]+)\"",
+        "TALOS_VERSION \\| default \"(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "siderolabs/talos"
+    },
+    {
+      "customType": "regex",
+      "description": "Kubernetes version of the Talos clusters (Terraform)",
+      "managerFilePatterns": [
+        "/^terraform/environments/[^/]+/[^/]+\\.auto\\.tfvars$/"
+      ],
+      "matchStrings": [
+        "kubernetes_version\\s*=\\s*\"(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "kubernetes/kubernetes",
+      "extractVersionTemplate": "^v(?<version>.+)$"
     }
   ],
   "packageRules": [
@@ -118,6 +145,28 @@
         "patch"
       ],
       "groupName": "minor and patch updates"
+    },
+    {
+      "description": "Talos, Kubernetes and talosctl move together; after merging, upgrade the cluster with talosctl upgrade and upgrade-k8s (Terraform does not upgrade running nodes)",
+      "matchDepNames": [
+        "siderolabs/talos",
+        "kubernetes/kubernetes",
+        "talosctl"
+      ],
+      "groupName": "Talos and Kubernetes"
+    },
+    {
+      "description": "A Talos or Kubernetes minor needs the Talos support matrix and Cilium compatibility checked; approve it on the Dependency Dashboard",
+      "matchDepNames": [
+        "siderolabs/talos",
+        "kubernetes/kubernetes",
+        "talosctl"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "dependencyDashboardApproval": true
     }
   ]
 }
