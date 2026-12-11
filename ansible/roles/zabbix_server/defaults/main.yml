@@ -16,7 +16,7 @@ timescaledb_max_connections: 100
 
 # One tag for server, frontend and agent (Renovate compares only the ubuntu-x.y.z tags)
 # renovate: datasource=docker depName=zabbix/zabbix-server-pgsql
-zabbix_version: ubuntu-7.4.16
+zabbix_version: ubuntu-8.0.0
 zabbix_server_image: "zabbix/zabbix-server-pgsql:{{ zabbix_version }}"
 zabbix_web_image: "zabbix/zabbix-web-nginx-pgsql:{{ zabbix_version }}"
 zabbix_agent_image: "zabbix/zabbix-agent2:{{ zabbix_version }}"
