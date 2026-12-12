@@ -68,7 +68,7 @@ variable "nodes" {
     vm_name        = string
     ip_address     = string
     cores          = optional(number, 2)
-    cpu_type       = optional(string, "x86-64-v3")
+    cpu_type       = optional(string, "host")
     memory         = optional(number, 4096)
     disk_size      = optional(number, 32)
     disk_storage   = optional(string, "local-lvm")
