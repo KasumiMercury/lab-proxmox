@@ -13,6 +13,11 @@
   roles:
     - pve_ceph_config
 
+- name: Keep the SATA links out of power saving
+  hosts: pve
+  roles:
+    - pve_sata_power
+
 - name: Keep Tailscale installed on hod
   hosts: hod
   roles:
