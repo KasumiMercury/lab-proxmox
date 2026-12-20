@@ -1,0 +1,21 @@
+---
+- name: Keep the SATA link power policy across reboots
+  ansible.builtin.copy:
+    dest: /etc/udev/rules.d/60-sata-lpm.rules
+    content: |
+      ACTION=="add", SUBSYSTEM=="scsi_host", KERNEL=="host*", ATTR{link_power_management_policy}="{{ pve_sata_power_lpm_policy }}"
+    mode: "0644"
+
+- name: Set the SATA link power policy on the running hosts
+  ansible.builtin.shell: |
+    set -eu
+    changed=0
+    for f in /sys/class/scsi_host/host*/link_power_management_policy; do
+      if [ "$(cat "$f")" != "{{ pve_sata_power_lpm_policy }}" ]; then
+        echo {{ pve_sata_power_lpm_policy }} > "$f"
+        changed=1
+      fi
+    done
+    echo "changed=$changed"
+  register: pve_sata_power_runtime
+  changed_when: "'changed=1' in pve_sata_power_runtime.stdout"
