@@ -6,7 +6,7 @@ zabbix_dir: /srv/zabbix
 # before taking a TimescaleDB minor that Zabbix does not list yet (Renovate asks for approval).
 # The PostgreSQL major (-pg17) cannot be bumped in place.
 # renovate: datasource=docker depName=timescale/timescaledb
-timescaledb_version: 2.31.0-pg17
+timescaledb_version: 2.32.3-pg17
 timescaledb_image: "timescale/timescaledb:{{ timescaledb_version }}"
 # timescaledb-tune sizes PostgreSQL for this much memory; only applied when the database is created
 timescaledb_tune_memory: 1GB
