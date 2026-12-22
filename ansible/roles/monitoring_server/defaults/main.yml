@@ -3,25 +3,25 @@
 monitoring_dir: /srv/monitoring
 
 # renovate: datasource=docker depName=victoriametrics/victoria-metrics
-victoriametrics_version: v1.155.0
+victoriametrics_version: v1.159.0
 victoriametrics_image: "victoriametrics/victoria-metrics:{{ victoriametrics_version }}"
 victoriametrics_retention: 1y
 # Remote write endpoint for the vmagents on the Proxmox nodes (plus 127.0.0.1 for debugging)
 victoriametrics_listen_address: "{{ lan_address }}"
 
 # renovate: datasource=docker depName=victoriametrics/victoria-logs
-victorialogs_version: v1.53.0
+victorialogs_version: v1.56.0
 victorialogs_image: "victoriametrics/victoria-logs:{{ victorialogs_version }}"
 victorialogs_retention: 90d
 # journald upload endpoint for the Proxmox nodes (plus 127.0.0.1 for debugging)
 victorialogs_listen_address: "{{ lan_address }}"
 
 # renovate: datasource=docker depName=grafana/grafana
-grafana_version: 13.3.0
+grafana_version: 13.4.1
 grafana_image: "grafana/grafana:{{ grafana_version }}"
 # Data source plugin for VictoriaLogs, installed by Grafana at startup
 # renovate: datasource=custom.grafana-plugins depName=victoriametrics-logs-datasource
-grafana_victorialogs_plugin_version: 0.33.1
+grafana_victorialogs_plugin_version: 0.36.1
 # Only used when Grafana initializes its database (first start); change it in the UI afterwards.
 # Generated once on the controller and kept in the gitignored artifacts directory.
 grafana_admin_password: "{{ lookup('ansible.builtin.password', playbook_dir ~ '/../artifacts/strix-grafana-admin-password chars=ascii_letters,digits length=24') }}"
@@ -40,7 +40,7 @@ grafana_dashboards:
 # names and the host's tailscaled stays untouched. "grafana" is taken by the k8s Grafana.
 grafana_tailscale_hostname: pve-grafana
 # renovate: datasource=docker depName=tailscale/tailscale
-tailscale_version: v1.104.4
+tailscale_version: v1.106.6
 tailscale_image: "tailscale/tailscale:{{ tailscale_version }}"
 # OAuth client (scope auth_keys, tag below) shared by the Tailscale containers on strix;
 # the secret is in inventory/host_vars/strix/secrets.sops.yaml

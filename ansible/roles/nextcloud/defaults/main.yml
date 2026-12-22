@@ -8,7 +8,7 @@ nextcloud_webroot: /var/www/html
 # Release of the Nextcloud code; when it differs from the running one the role upgrades the tree
 # (tasks/upgrade.yml). Only one major at a time, and check the PHP and PostgreSQL support first.
 # renovate: datasource=github-releases depName=nextcloud/server
-nextcloud_version: 35.0.2
+nextcloud_version: 35.0.4
 # The Proxmox node (yesod) and container id of this CT, for the snapshot taken before an upgrade.
 # An address, not an inventory name: task ansible:run only loads the generated nextcloud.ini.
 nextcloud_pve_host: 192.168.20.20
@@ -28,7 +28,7 @@ nextcloud_php_upload_limit: 512M
 nextcloud_pg_version: 18
 
 # renovate: datasource=deb depName=tailscale registryUrl=https://pkgs.tailscale.com/stable/ubuntu?suite=noble&components=main&binaryArch=amd64
-nextcloud_tailscale_version: 1.104.5
+nextcloud_tailscale_version: 1.106.6
 nextcloud_db_name: nextcloud
 # dbuser in config.php (created by the Nextcloud installer; owns every table)
 nextcloud_db_user: oc_admin

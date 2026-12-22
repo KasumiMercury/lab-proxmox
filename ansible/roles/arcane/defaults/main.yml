@@ -1,6 +1,6 @@
 ---
 # renovate: datasource=docker depName=ghcr.io/getarcaneapp/manager
-arcane_version: v3.1.1
+arcane_version: v3.4.2
 arcane_dir: /opt/arcane
 arcane_mode: manager
 arcane_manager_url: "http://{{ hostvars[groups['arcane_manager'][0]].ansible_host }}:3552"
@@ -8,7 +8,7 @@ arcane_app_url: "{{ arcane_manager_url }}"
 arcane_otel_collector_url: "http://{{ hostvars[groups['arcane_manager'][0]].ansible_host }}:4318"
 
 # renovate: datasource=docker depName=otel/opentelemetry-collector
-arcane_otelcol_version: 0.165.0
+arcane_otelcol_version: 0.167.0
 
 # renovate: datasource=deb depName=tailscale registryUrl=https://pkgs.tailscale.com/stable/ubuntu?suite=noble&components=main&binaryArch=amd64
-arcane_tailscale_version: 1.104.5
+arcane_tailscale_version: 1.106.6
