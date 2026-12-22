@@ -108,13 +108,6 @@
       "versioning": "regex:^ubuntu-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
     },
     {
-      "description": "Zabbix supports only the TimescaleDB versions listed in its requirements; check them before merging",
-      "matchPackageNames": [
-        "timescale/timescaledb"
-      ],
-      "dependencyDashboardApproval": true
-    },
-    {
       "description": "Name dashboard PRs after the provisioned file and the grafana.com ID",
       "matchDatasources": [
         "custom.grafana-dashboards"
@@ -147,11 +140,20 @@
       "groupName": "minor and patch updates"
     },
     {
-      "description": "Talos, Kubernetes and talosctl move together; after merging, upgrade the cluster with talosctl upgrade and upgrade-k8s (Terraform does not upgrade running nodes)",
+      "description": "Zabbix supports only the TimescaleDB versions listed in its requirements; check them before merging",
+      "matchPackageNames": [
+        "timescale/timescaledb"
+      ],
+      "groupName": "TimescaleDB",
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Talos, Kubernetes, talosctl and kubectl move together; after merging, upgrade the cluster with talosctl upgrade and upgrade-k8s (Terraform does not upgrade running nodes)",
       "matchDepNames": [
         "siderolabs/talos",
         "kubernetes/kubernetes",
-        "talosctl"
+        "talosctl",
+        "kubectl"
       ],
       "groupName": "Talos and Kubernetes"
     },
@@ -160,7 +162,8 @@
       "matchDepNames": [
         "siderolabs/talos",
         "kubernetes/kubernetes",
-        "talosctl"
+        "talosctl",
+        "kubectl"
       ],
       "matchUpdateTypes": [
         "major",
