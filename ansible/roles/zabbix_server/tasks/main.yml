@@ -82,6 +82,20 @@
     state: present
     pull: missing
 
+- name: Update the TimescaleDB extension to the version of the image
+  ansible.builtin.command:
+    argv: [docker, compose, exec, -T, timescaledb, psql, -X, -U, zabbix, -d, zabbix, -c, ALTER EXTENSION timescaledb UPDATE]
+    chdir: "{{ zabbix_dir }}"
+  register: zabbix_timescaledb_extension
+  changed_when: "'is already installed' not in zabbix_timescaledb_extension.stderr"
+
+- name: Restart the Zabbix server after an extension update
+  community.docker.docker_compose_v2:
+    project_src: "{{ zabbix_dir }}"
+    services: [zabbix-server]
+    state: restarted
+  when: zabbix_timescaledb_extension is changed
+
 - name: Configure Zabbix through its API
   ansible.builtin.import_tasks: api.yml
 
