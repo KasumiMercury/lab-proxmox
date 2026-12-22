@@ -2,7 +2,7 @@
 # Docker Compose project (same /srv/<service> layout as the other services on strix)
 zabbix_dir: /srv/zabbix
 
-# Zabbix 7.4 supports TimescaleDB 2.13-2.29 (manual/installation/requirements); check that page
+# Zabbix 7.4 supports TimescaleDB 2.13-2.32 (manual/installation/requirements); check that page
 # before taking a TimescaleDB minor that Zabbix does not list yet (Renovate asks for approval).
 # The PostgreSQL major (-pg17) cannot be bumped in place.
 # renovate: datasource=docker depName=timescale/timescaledb
