@@ -95,7 +95,7 @@ The LXC module sets `prevent_destroy`, so removing a test container takes `terra
 - `task ans:run TF_ENV=samba -- -e samba_services_enabled=false` configures everything but keeps smbd/nmbd/wsdd2 stopped (used while the old server is still up). Arguments after `--` go to `ansible-playbook`
 
 ## Immich (immich environment)
-`task deploy TF_ENV=immich` creates the unprivileged LXC `chokmah` (VMID 105) on yesod and runs Immich with Docker Compose in `/opt/immich` (`ansible/playbooks/setup-immich.yml`, role `immich`).
+`task deploy TF_ENV=immich` creates the unprivileged LXC `chokmah` (VMID 115) on yesod and runs Immich with Docker Compose in `/opt/immich` (`ansible/playbooks/setup-immich.yml`, role `immich`).
 - Photos and videos (`UPLOAD_LOCATION`) live on `/mnt/monad/immich`, a 500GB mount point on `monad`, so the container stays on yesod. PostgreSQL (`/var/lib/immich/postgres`) and the Docker images stay on the rootfs (`local-lvm`)
 - `docker-compose.yml` is downloaded from the release named by `immich_version`; the server listens on `127.0.0.1:2283` only and is published to the tailnet (not the internet) by `tailscale serve` as `https://chokmah.<tailnet>.ts.net`
 - The database password is generated once into `/opt/immich/db_password` on the container
