@@ -404,6 +404,53 @@ tasks:
         echo "created template {{.VMID}} ({{.TEMPLATE_NAME}}) from Talos {{.TALOS_VERSION}}"
         EOF
 
+  proxmox:lxc-templates:
+    desc: Download the Debian and NixOS LXC templates to the shared storage (no-op when they exist)
+    aliases: [pve:lxc-templates]
+    vars:
+      HOST: '{{.HOST | default "root@192.168.20.10"}}'
+      DEBIAN_TEMPLATE: debian-13-standard_13.6-1_amd64.tar.zst
+      NIXOS_TEMPLATE: nixos-26.11-358009297-lxc-proxmox_amd64.tar.xz
+      NIXOS_URL: https://hydra.nixos.org/build/358009297/download/1/nixos-image-lxc-proxmox-26.11pre-git-x86_64-linux.tar.xz
+      NIXOS_SHA256: d6006ab21418e6d0fa81037dd3da9766b79b47bbb9422762743e055ef9af8c47
+    cmds:
+      - |
+        export SSH_AUTH_SOCK="${SSH_AUTH_SOCK:-{{.SSH_AGENT_SOCK}}}"
+        ssh -o BatchMode=yes {{.HOST}} bash -s <<'EOF'
+        set -eu
+        cache=/mnt/pve/strix0/template/cache
+        [ -f "$cache/{{.DEBIAN_TEMPLATE}}" ] || pveam download strix0 {{.DEBIAN_TEMPLATE}}
+        if [ ! -f "$cache/{{.NIXOS_TEMPLATE}}" ]; then
+          tmp="$cache/{{.NIXOS_TEMPLATE}}.part"
+          trap 'rm -f "$tmp"' EXIT
+          curl -fsSL -o "$tmp" "{{.NIXOS_URL}}"
+          echo "{{.NIXOS_SHA256}}  $tmp" | sha256sum -c -
+          mv "$tmp" "$cache/{{.NIXOS_TEMPLATE}}"
+        fi
+        pveam list strix0
+        EOF
+
+  nixos:rebuild:
+    desc: "Build and activate a NixOS container (HOST=<name> [ACTION=switch|test|boot|dry-activate], extra arguments after --)"
+    dir: nixos
+    deps:
+      - ansible:generate-inventory
+      - ssh:agent
+    vars:
+      ACTION: '{{.ACTION | default "switch"}}'
+    requires:
+      vars: [HOST]
+    cmds:
+      - |
+        export SSH_AUTH_SOCK="${SSH_AUTH_SOCK:-{{.SSH_AGENT_SOCK}}}"
+        ADDR=$(awk -v h="{{.HOST}}" '$1 == h { sub("ansible_host=", "", $2); print $2; exit }' ../ansible/{{.ANSIBLE_INVENTORY_FILE}})
+        if [ -z "$ADDR" ]; then
+          echo "{{.HOST}} is not in ansible/{{.ANSIBLE_INVENTORY_FILE}}" >&2
+          exit 1
+        fi
+        nix run --inputs-from . nixpkgs#nixos-rebuild-ng -- {{.ACTION}} --flake ".#{{.HOST}}" \
+          --target-host "root@$ADDR" --build-host "root@$ADDR" {{.CLI_ARGS}}
+
   ansible:hostvars-secrets-generate:
     desc: Generate per-host sops-encrypted host_vars (ansible_password, ansible_become_password) from Terraform outputs
     aliases: [ans:hostvars-secrets]

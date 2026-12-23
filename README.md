@@ -75,6 +75,15 @@ talosctl -e 127.0.0.1 -n 192.168.110.181 health
 
 Node logs: `talosctl -n <ip> logs kubelet` (also `etcd`, `containerd`, `dmesg`), or in Grafana as `{namespace="talos"}`. A shell on a node: `kubectl debug node/<name> -it --profile=sysadmin --image=nicolaka/netshoot` (the host filesystem is under `/host`; Talos has no shell of its own).
 
+## NixOS and Debian containers (test environment)
+The containers move from Ubuntu 24.04 to NixOS (`gnosis`, `athanor`) and Debian 13 (`chokmah`, `kether`, `binah`, `chesed`). Two containers in the test environment try both first: `test-nixos` (VMID 911, yesod) and `test-debian` (VMID 912, hod).
+1. `task pve:lxc-templates`: downloads both templates to `strix0` (the NixOS one is a pinned Hydra build, checked by SHA-256)
+2. `task tf:plan TF_ENV=test`, then `task tf:apply TF_ENV=test`
+3. NixOS: `task nixos:rebuild TF_ENV=test HOST=test-nixos`. The configuration is the flake in `nixos/`; it is evaluated on this machine and built in the container, so an arm64 Mac needs no Linux builder. `ACTION=test` activates without making it the boot default. Go back one generation with `task nixos:rebuild TF_ENV=test HOST=test-nixos -- --rollback`, or with `nixos-rebuild switch --rollback --no-reexec` in the container (the system only, not the data)
+4. Debian: `task ans:run TF_ENV=test -- --limit test-debian`. Always pass `--limit`: the baseline role uses apt and fails on NixOS
+
+The LXC module sets `prevent_destroy`, so removing a test container takes `terraform state rm 'module.proxmox_lxc["<key>"]'` and `pct destroy <vmid>` on its node, plus its entries in the tfvars and credentials.
+
 ## Samba (samba environment)
 `task deploy TF_ENV=samba` creates the unprivileged LXC `gnosis` (VMID 101) on yesod and sets up Samba (`ansible/playbooks/setup-samba.yml`, role `samba`).
 - The share `[shared]` is `/mnt/monad`, a storage backed mount point (`mp0`) on `monad`, yesod's local HDD, so the container cannot move to another node
