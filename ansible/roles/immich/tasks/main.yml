@@ -16,13 +16,13 @@
     signed_by: "{{ item.key }}"
   loop:
     - name: docker
-      uris: https://download.docker.com/linux/ubuntu
+      uris: "https://download.docker.com/linux/{{ ansible_distribution | lower }}"
       components: stable
-      key: https://download.docker.com/linux/ubuntu/gpg
+      key: "https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg"
     - name: tailscale
-      uris: https://pkgs.tailscale.com/stable/ubuntu
+      uris: "https://pkgs.tailscale.com/stable/{{ ansible_distribution | lower }}"
       components: main
-      key: "https://pkgs.tailscale.com/stable/ubuntu/{{ ansible_distribution_release }}.noarmor.gpg"
+      key: "https://pkgs.tailscale.com/stable/{{ ansible_distribution | lower }}/{{ ansible_distribution_release }}.noarmor.gpg"
   loop_control:
     label: "{{ item.name }}"
   register: immich_repos

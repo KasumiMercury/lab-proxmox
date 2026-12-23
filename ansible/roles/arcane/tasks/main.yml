@@ -10,10 +10,10 @@
 - name: Add the Docker apt repository
   ansible.builtin.deb822_repository:
     name: docker
-    uris: https://download.docker.com/linux/ubuntu
+    uris: "https://download.docker.com/linux/{{ ansible_distribution | lower }}"
     suites: "{{ ansible_distribution_release }}"
     components: stable
-    signed_by: https://download.docker.com/linux/ubuntu/gpg
+    signed_by: "https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg"
   register: arcane_docker_repo
   tags: [packages]
 
