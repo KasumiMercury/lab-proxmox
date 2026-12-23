@@ -75,6 +75,15 @@ talosctl -e 127.0.0.1 -n 192.168.110.181 health
 
 Node logs: `talosctl -n <ip> logs kubelet` (also `etcd`, `containerd`, `dmesg`), or in Grafana as `{namespace="talos"}`. A shell on a node: `kubectl debug node/<name> -it --profile=sysadmin --image=nicolaka/netshoot` (the host filesystem is under `/host`; Talos has no shell of its own).
 
+## NixOS and Debian containers (test environment)
+The containers move from Ubuntu 24.04 to NixOS (`gnosis`, `athanor`) and Debian 13 (`chokmah`, `kether`, `binah`, `chesed`). Two containers in the test environment try both first: `test-nixos` (VMID 911, yesod) and `test-debian` (VMID 912, hod).
+1. `task pve:lxc-templates`: downloads both templates to `strix0` (the NixOS one is a pinned Hydra build, checked by SHA-256)
+2. `task tf:plan TF_ENV=test`, then `task tf:apply TF_ENV=test`
+3. NixOS: `task nixos:rebuild TF_ENV=test HOST=test-nixos`. The configuration is the flake in `nixos/`; it is evaluated on this machine and built in the container, so an arm64 Mac needs no Linux builder. `ACTION=test` activates without making it the boot default. Go back one generation with `task nixos:rebuild TF_ENV=test HOST=test-nixos -- --rollback`, or with `nixos-rebuild switch --rollback --no-reexec` in the container (the system only, not the data)
+4. Debian: `task ans:run TF_ENV=test -- --limit test-debian`. Always pass `--limit`: the baseline role uses apt and fails on NixOS
+
+The LXC module sets `prevent_destroy`, so removing a test container takes `terraform state rm 'module.proxmox_lxc["<key>"]'` and `pct destroy <vmid>` on its node, plus its entries in the tfvars and credentials.
+
 ## Samba (samba environment)
 `task deploy TF_ENV=samba` creates the unprivileged LXC `gnosis` (VMID 101) on yesod and sets up Samba (`ansible/playbooks/setup-samba.yml`, role `samba`).
 - The share `[shared]` is `/mnt/monad`, a storage backed mount point (`mp0`) on `monad`, yesod's local HDD, so the container cannot move to another node
@@ -86,7 +95,7 @@ Node logs: `talosctl -n <ip> logs kubelet` (also `etcd`, `containerd`, `dmesg`),
 - `task ans:run TF_ENV=samba -- -e samba_services_enabled=false` configures everything but keeps smbd/nmbd/wsdd2 stopped (used while the old server is still up). Arguments after `--` go to `ansible-playbook`
 
 ## Immich (immich environment)
-`task deploy TF_ENV=immich` creates the unprivileged LXC `chokmah` (VMID 105) on yesod and runs Immich with Docker Compose in `/opt/immich` (`ansible/playbooks/setup-immich.yml`, role `immich`).
+`task deploy TF_ENV=immich` creates the unprivileged LXC `chokmah` (VMID 115) on yesod and runs Immich with Docker Compose in `/opt/immich` (`ansible/playbooks/setup-immich.yml`, role `immich`).
 - Photos and videos (`UPLOAD_LOCATION`) live on `/mnt/monad/immich`, a 500GB mount point on `monad`, so the container stays on yesod. PostgreSQL (`/var/lib/immich/postgres`) and the Docker images stay on the rootfs (`local-lvm`)
 - `docker-compose.yml` is downloaded from the release named by `immich_version`; the server listens on `127.0.0.1:2283` only and is published to the tailnet (not the internet) by `tailscale serve` as `https://chokmah.<tailnet>.ts.net`
 - The database password is generated once into `/opt/immich/db_password` on the container
@@ -95,8 +104,8 @@ Node logs: `talosctl -n <ip> logs kubelet` (also `etcd`, `containerd`, `dmesg`),
 
 ## Arcane (arcane environment)
 `task deploy TF_ENV=arcane` creates three unprivileged LXCs and runs [Arcane](https://getarcane.app/docs/get-started/lxc-container) with Docker Compose in `/opt/arcane` (`ansible/playbooks/setup-arcane.yml`, role `arcane`).
-- `kether` (VMID 106, hod, `192.168.110.37`, role `manager`): the Arcane manager. The UI is published to the tailnet (not the LAN) by `tailscale serve` as `https://kether.<tailnet>.ts.net`, which is also `ARCANE_APP_URL`. Port 3552 stays published on the LAN for the agents only: the PVE guest firewall of CT 106 (`pve_firewall_guests` in the `pve_firewall` role, `task pve:firewall`) admits 3552 from binah and chesed, SSH and ping from the `management` ipset, and Tailscale's UDP 41641, and drops the rest. hod reaches 192.168.110.0/24 through `vmbr100` (untagged), yesod and netzach through `vmbr0` with tag 100
-- `binah` (VMID 107, yesod, `192.168.110.38`) and `chesed` (VMID 108, netzach, `192.168.110.39`), role `agent`: Arcane agents. An agent opens no port; it connects to the manager (`ARCANE_MANAGER_API_URL`), and the manager manages each agent's Docker as its own environment. Only the agents are spread over the nodes; there is one manager
+- `kether` (VMID 116, hod, `192.168.110.37`, role `manager`): the Arcane manager. The UI is published to the tailnet (not the LAN) by `tailscale serve` as `https://kether.<tailnet>.ts.net`, which is also `ARCANE_APP_URL`. Port 3552 stays published on the LAN for the agents only: the PVE guest firewall of CT 116 (`pve_firewall_guests` in the `pve_firewall` role, `task pve:firewall`) admits 3552 from binah and chesed, SSH and ping from the `management` ipset, and Tailscale's UDP 41641, and drops the rest. hod reaches 192.168.110.0/24 through `vmbr100` (untagged), yesod and netzach through `vmbr0` with tag 100
+- `binah` (VMID 117, yesod, `192.168.110.38`) and `chesed` (VMID 118, netzach, `192.168.110.39`), role `agent`: Arcane agents. An agent opens no port; it connects to the manager (`ARCANE_MANAGER_API_URL`), and the manager manages each agent's Docker as its own environment. Only the agents are spread over the nodes; there is one manager
 - A Docker container in an LXC mounts its own procfs and sees the node's memory and CPUs, not the LXC's. The manager therefore bind-mounts the lxcfs files of the LXC (`/proc/meminfo`, `stat`, `cpuinfo`, `loadavg`, `swaps`, `uptime`); the agents mount the LXC's whole `/proc`, as in the Arcane LXC guide
 - The manager's encryption key is generated once into `/opt/arcane/.env`. `arcane_version` pins both images
 - First login: user `arcane`, the password is in `/var/lib/docker/volumes/arcane_arcane-data/_data/initial-admin-password` on kether. The manager asks for a new password before anything else (the API answers 403 until then)

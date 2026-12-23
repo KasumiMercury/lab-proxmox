@@ -22,7 +22,7 @@ pve_firewall_ceph_clients:
 pve_firewall_disabled_nodes: []
 
 pve_firewall_guests:
-  - vmid: 106
+  - vmid: 116
     rules:
       - IN ACCEPT -source 192.168.110.38,192.168.110.39 -p tcp -dport 3552 -log nolog # Arcane agents (binah, chesed)
       - IN ACCEPT -source 192.168.110.38,192.168.110.39 -p tcp -dport 4318 -log nolog # OTLP from the Arcane agents
