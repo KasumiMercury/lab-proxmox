@@ -3,12 +3,20 @@
 
   outputs =
     { nixpkgs, ... }:
+    let
+      container =
+        modules:
+        nixpkgs.lib.nixosSystem {
+          modules = [ ./modules/lxc.nix ] ++ modules;
+        };
+    in
     {
-      nixosConfigurations.test-nixos = nixpkgs.lib.nixosSystem {
-        modules = [
-          ./modules/lxc.nix
-          ./hosts/test-nixos.nix
+      nixosConfigurations = {
+        gnosis = container [
+          ./modules/samba.nix
+          ./hosts/gnosis.nix
         ];
+        test-nixos = container [ ./hosts/test-nixos.nix ];
       };
     };
 }
