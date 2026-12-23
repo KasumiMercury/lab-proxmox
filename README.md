@@ -85,14 +85,13 @@ The containers move from Ubuntu 24.04 to NixOS (`gnosis`, `athanor`) and Debian 
 The LXC module sets `prevent_destroy`, so removing a test container takes `terraform state rm 'module.proxmox_lxc["<key>"]'` and `pct destroy <vmid>` on its node, plus its entries in the tfvars and credentials.
 
 ## Samba (samba environment)
-`task deploy TF_ENV=samba` creates the unprivileged LXC `gnosis` (VMID 101) on yesod and sets up Samba (`ansible/playbooks/setup-samba.yml`, role `samba`).
+`task tf:apply TF_ENV=samba` creates the unprivileged NixOS LXC `gnosis` (VMID 111) on yesod, and `task nixos:rebuild TF_ENV=samba HOST=gnosis` sets up Samba (`nixos/modules/samba.nix`). Do not use `task deploy` or `task ans:run` here: the role `samba` is for the former Ubuntu container and fails on NixOS.
 - The share `[shared]` is `/mnt/monad`, a storage backed mount point (`mp0`) on `monad`, yesod's local HDD, so the container cannot move to another node
 - Containers are declared in `containers` (`<env>.auto.tfvars`) with credentials in `credentials_ct` (`<env>_credential.auto.tfvars.json`). They log in as `root` with the keys in `ssh_key`
 - Destroying a container deletes every volume it owns, share data included. The LXC module sets `prevent_destroy` and the Proxmox `protection` flag; remove both on purpose before tearing one down
 - `ostemplate`, `password` and `ssh_public_keys` are only applied at creation (later changes are ignored)
 - Mount points are excluded from vzdump backups unless `backup = true` is set in `mountpoints`
-- Samba passwords and the machine SID come from `passdb.tdb` / `secrets.tdb` of the old server, placed in `ansible/artifacts/samba/` (gitignored). The role copies them when present
-- `task ans:run TF_ENV=samba -- -e samba_services_enabled=false` configures everything but keeps smbd/nmbd/wsdd2 stopped (used while the old server is still up). Arguments after `--` go to `ansible-playbook`
+- Samba passwords and the machine SID are not in the flake: they are in `passdb.tdb` / `secrets.tdb` in `/var/lib/samba/private`. A new container needs both files copied from the old one while Samba is stopped, and the same hostname, because the SID is stored under it
 
 ## Immich (immich environment)
 `task deploy TF_ENV=immich` creates the unprivileged LXC `chokmah` (VMID 115) on yesod and runs Immich with Docker Compose in `/opt/immich` (`ansible/playbooks/setup-immich.yml`, role `immich`).
