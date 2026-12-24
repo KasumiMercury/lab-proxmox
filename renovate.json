@@ -15,6 +15,20 @@
   "git-submodules": {
     "enabled": true
   },
+  "nix": {
+    "description": "nixos/flake.lock: lock file maintenance follows the release branch (Nextcloud, Samba, PostgreSQL ...), a new branch is a normal update",
+    "enabled": true,
+    "lockFileMaintenance": {
+      "enabled": true,
+      "schedule": [
+        "* 5-8 * * 6"
+      ],
+      "commitMessageAction": "Update flake.lock",
+      "prBodyNotes": [
+        "After merging, take a snapshot of CT 112 and run `task nixos:rebuild` for `gnosis` and `athanor`: the update can contain a new Nextcloud release, whose database upgrade cannot be undone by a rollback."
+      ]
+    }
+  },
   "customDatasources": {
     "grafana-dashboards": {
       "description": "Revisions of a grafana.com dashboard (packageName = dashboard ID)",
@@ -81,6 +95,20 @@
       "datasourceTemplate": "github-releases",
       "depNameTemplate": "kubernetes/kubernetes",
       "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Nextcloud major of the NixOS configuration (pkgs.nextcloudNN); minor and patch releases come with nixpkgs in flake.lock",
+      "managerFilePatterns": [
+        "/^nixos/modules/.+\\.nix$/"
+      ],
+      "matchStrings": [
+        "pkgs\\.nextcloud(?<currentValue>\\d+);"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "nextcloud/server",
+      "extractVersionTemplate": "^v(?<version>\\d+)\\.\\d+\\.\\d+$",
+      "versioningTemplate": "regex:^(?<major>\\d+)$"
     }
   ],
   "packageRules": [
@@ -115,17 +143,17 @@
       "commitMessageTopic": "Grafana dashboard {{depName}} ({{packageName}})"
     },
     {
-      "description": "Nextcloud releases are tagged vX.Y.Z (release candidates excluded); one PR per major, as it upgrades one major at a time",
+      "description": "One Nextcloud major at a time, and only once nixpkgs has the package; approve it on the Dependency Dashboard",
       "matchPackageNames": [
         "nextcloud/server"
       ],
-      "extractVersion": "^v(?<version>\\d+\\.\\d+\\.\\d+)$",
-      "separateMultipleMajor": true
+      "separateMultipleMajor": true,
+      "dependencyDashboardApproval": true
     },
     {
-      "description": "A Nextcloud major may need another PHP or PostgreSQL; approve it on the Dependency Dashboard",
-      "matchPackageNames": [
-        "nextcloud/server"
+      "description": "A new NixOS release needs its release notes checked; approve it on the Dependency Dashboard",
+      "matchManagers": [
+        "nix"
       ],
       "matchUpdateTypes": [
         "major"

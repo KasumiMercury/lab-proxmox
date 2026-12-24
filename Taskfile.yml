@@ -264,7 +264,7 @@ tasks:
         fi
         echo "Using inventory: {{.ANSIBLE_INVENTORY_FILE}}"
         echo "Using playbook: {{.ANSIBLE_PLAYBOOK}}"
-        # Extra args after "--" go to ansible-playbook (e.g. -- -e samba_services_enabled=false)
+        # Extra args after "--" go to ansible-playbook (e.g. -- --limit binah)
         ansible-playbook -i {{.ANSIBLE_INVENTORY_FILE}} $OPTS {{.ANSIBLE_PLAYBOOK}} {{.CLI_ARGS}}
     
   ansible:setup:

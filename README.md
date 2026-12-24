@@ -75,17 +75,15 @@ talosctl -e 127.0.0.1 -n 192.168.110.181 health
 
 Node logs: `talosctl -n <ip> logs kubelet` (also `etcd`, `containerd`, `dmesg`), or in Grafana as `{namespace="talos"}`. A shell on a node: `kubectl debug node/<name> -it --profile=sysadmin --image=nicolaka/netshoot` (the host filesystem is under `/host`; Talos has no shell of its own).
 
-## NixOS and Debian containers (test environment)
-The containers move from Ubuntu 24.04 to NixOS (`gnosis`, `athanor`) and Debian 13 (`chokmah`, `kether`, `binah`, `chesed`). Two containers in the test environment try both first: `test-nixos` (VMID 911, yesod) and `test-debian` (VMID 912, hod).
-1. `task pve:lxc-templates`: downloads both templates to `strix0` (the NixOS one is a pinned Hydra build, checked by SHA-256)
-2. `task tf:plan TF_ENV=test`, then `task tf:apply TF_ENV=test`
-3. NixOS: `task nixos:rebuild TF_ENV=test HOST=test-nixos`. The configuration is the flake in `nixos/`; it is evaluated on this machine and built in the container, so an arm64 Mac needs no Linux builder. `ACTION=test` activates without making it the boot default. Go back one generation with `task nixos:rebuild TF_ENV=test HOST=test-nixos -- --rollback`, or with `nixos-rebuild switch --rollback --no-reexec` in the container (the system only, not the data)
-4. Debian: `task ans:run TF_ENV=test -- --limit test-debian`. Always pass `--limit`: the baseline role uses apt and fails on NixOS
+## NixOS and Debian containers
+The containers run NixOS (`gnosis`, `athanor`) or Debian 13 (`chokmah`, `kether`, `binah`, `chesed`). `task pve:lxc-templates` downloads both templates to `strix0` (the NixOS one is a pinned Hydra build, checked by SHA-256).
+- NixOS: `task nixos:rebuild TF_ENV=<env> HOST=<name>`. The configuration is the flake in `nixos/`; it is evaluated on this machine and built in the container, so an arm64 Mac needs no Linux builder. `ACTION=test` activates without making it the boot default. Go back one generation with `task nixos:rebuild TF_ENV=<env> HOST=<name> -- --rollback`, or with `nixos-rebuild switch --rollback --no-reexec` in the container (the system only, not the data)
+- Debian: `task ans:run TF_ENV=<env>`. Do not use it or `task deploy` for the NixOS containers: the baseline role uses apt and fails there
 
-The LXC module sets `prevent_destroy`, so removing a test container takes `terraform state rm 'module.proxmox_lxc["<key>"]'` and `pct destroy <vmid>` on its node, plus its entries in the tfvars and credentials.
+The LXC module sets `prevent_destroy`, so removing a container takes `terraform state rm 'module.proxmox_lxc["<key>"]'` and `pct destroy <vmid>` on its node, plus its entries in the tfvars and credentials.
 
 ## Samba (samba environment)
-`task tf:apply TF_ENV=samba` creates the unprivileged NixOS LXC `gnosis` (VMID 111) on yesod, and `task nixos:rebuild TF_ENV=samba HOST=gnosis` sets up Samba (`nixos/modules/samba.nix`). Do not use `task deploy` or `task ans:run` here: the role `samba` is for the former Ubuntu container and fails on NixOS.
+`task tf:apply TF_ENV=samba` creates the unprivileged NixOS LXC `gnosis` (VMID 111) on yesod, and `task nixos:rebuild TF_ENV=samba HOST=gnosis` sets up Samba (`nixos/modules/samba.nix`).
 - The share `[shared]` is `/mnt/monad`, a storage backed mount point (`mp0`) on `monad`, yesod's local HDD, so the container cannot move to another node
 - Containers are declared in `containers` (`<env>.auto.tfvars`) with credentials in `credentials_ct` (`<env>_credential.auto.tfvars.json`). They log in as `root` with the keys in `ssh_key`
 - Destroying a container deletes every volume it owns, share data included. The LXC module sets `prevent_destroy` and the Proxmox `protection` flag; remove both on purpose before tearing one down
@@ -94,10 +92,10 @@ The LXC module sets `prevent_destroy`, so removing a test container takes `terra
 - Samba passwords and the machine SID are not in the flake: they are in `passdb.tdb` / `secrets.tdb` in `/var/lib/samba/private`. A new container needs both files copied from the old one while Samba is stopped, and the same hostname, because the SID is stored under it
 
 ## Nextcloud (nextcloud environment)
-`task tf:apply TF_ENV=nextcloud` creates the unprivileged NixOS LXC `athanor` (VMID 112) on yesod, and `task nixos:rebuild TF_ENV=nextcloud HOST=athanor` sets up Nextcloud with nginx, PHP-FPM, PostgreSQL and Redis (`nixos/modules/nextcloud.nix`). Do not use `task deploy` or `task ans:run` here: the role `nextcloud` is for the former Ubuntu container and fails on NixOS.
+`task tf:apply TF_ENV=nextcloud` creates the unprivileged NixOS LXC `athanor` (VMID 112) on yesod, and `task nixos:rebuild TF_ENV=nextcloud HOST=athanor` sets up Nextcloud with nginx, PHP-FPM, PostgreSQL and Redis (`nixos/modules/nextcloud.nix`).
 - It is reached only through `tailscale serve` as `https://athanor.<tailnet>.ts.net`; nginx listens on localhost. The serve settings and the node identity are in `/var/lib/tailscale`, not in the flake
 - `config/` and `data/` live in `/mnt/monad/nextcloud` on `mp0` (`monad`), bind mounted to `/var/www/html` because the database refers to that path. The code comes from the Nix store, and the database is on the root disk
-- Nextcloud is updated with `nix flake update` in `nixos/` and a rebuild, which runs `occ upgrade` on its own. Take a snapshot first (`pct snapshot 112 <name>` on yesod): going back a NixOS generation does not undo the database upgrade. Change `package` one major version at a time
+- Nextcloud is updated by merging the Renovate PR for `nixos/flake.lock` (or `nix flake update` in `nixos/`) and a rebuild, which runs `occ upgrade` on its own. Take a snapshot first (`pct snapshot 112 <name>` on yesod): going back a NixOS generation does not undo the database upgrade. Change `package` one major version at a time; Renovate offers a new major on the Dependency Dashboard, and nixpkgs must have the package first
 
 ## Immich (immich environment)
 `task deploy TF_ENV=immich` creates the unprivileged LXC `chokmah` (VMID 115) on yesod and runs Immich with Docker Compose in `/opt/immich` (`ansible/playbooks/setup-immich.yml`, role `immich`).
