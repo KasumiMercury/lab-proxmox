@@ -95,7 +95,7 @@ The LXC module sets `prevent_destroy`, so removing a container takes `terraform 
 `task tf:apply TF_ENV=nextcloud` creates the unprivileged NixOS LXC `athanor` (VMID 112) on yesod, and `task nixos:rebuild TF_ENV=nextcloud HOST=athanor` sets up Nextcloud with nginx, PHP-FPM, PostgreSQL and Redis (`nixos/modules/nextcloud.nix`).
 - It is reached only through `tailscale serve` as `https://athanor.<tailnet>.ts.net`; nginx listens on localhost. The serve settings and the node identity are in `/var/lib/tailscale`, not in the flake
 - `config/` and `data/` live in `/mnt/monad/nextcloud` on `mp0` (`monad`), bind mounted to `/var/www/html` because the database refers to that path. The code comes from the Nix store, and the database is on the root disk
-- Nextcloud is updated with `nix flake update` in `nixos/` and a rebuild, which runs `occ upgrade` on its own. Take a snapshot first (`pct snapshot 112 <name>` on yesod): going back a NixOS generation does not undo the database upgrade. Change `package` one major version at a time
+- Nextcloud is updated by merging the Renovate PR for `nixos/flake.lock` (or `nix flake update` in `nixos/`) and a rebuild, which runs `occ upgrade` on its own. Take a snapshot first (`pct snapshot 112 <name>` on yesod): going back a NixOS generation does not undo the database upgrade. Change `package` one major version at a time; Renovate offers a new major on the Dependency Dashboard, and nixpkgs must have the package first
 
 ## Immich (immich environment)
 `task deploy TF_ENV=immich` creates the unprivileged LXC `chokmah` (VMID 115) on yesod and runs Immich with Docker Compose in `/opt/immich` (`ansible/playbooks/setup-immich.yml`, role `immich`).
