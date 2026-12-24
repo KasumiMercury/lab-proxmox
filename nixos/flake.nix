@@ -20,7 +20,6 @@
           ./modules/samba.nix
           ./hosts/gnosis.nix
         ];
-        test-nixos = container [ ./hosts/test-nixos.nix ];
       };
     };
 }
