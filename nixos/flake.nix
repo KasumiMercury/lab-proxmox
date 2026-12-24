@@ -12,6 +12,10 @@
     in
     {
       nixosConfigurations = {
+        athanor = container [
+          ./modules/nextcloud.nix
+          ./hosts/athanor.nix
+        ];
         gnosis = container [
           ./modules/samba.nix
           ./hosts/gnosis.nix
