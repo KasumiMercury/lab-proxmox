@@ -93,6 +93,12 @@ The LXC module sets `prevent_destroy`, so removing a test container takes `terra
 - Mount points are excluded from vzdump backups unless `backup = true` is set in `mountpoints`
 - Samba passwords and the machine SID are not in the flake: they are in `passdb.tdb` / `secrets.tdb` in `/var/lib/samba/private`. A new container needs both files copied from the old one while Samba is stopped, and the same hostname, because the SID is stored under it
 
+## Nextcloud (nextcloud environment)
+`task tf:apply TF_ENV=nextcloud` creates the unprivileged NixOS LXC `athanor` (VMID 112) on yesod, and `task nixos:rebuild TF_ENV=nextcloud HOST=athanor` sets up Nextcloud with nginx, PHP-FPM, PostgreSQL and Redis (`nixos/modules/nextcloud.nix`). Do not use `task deploy` or `task ans:run` here: the role `nextcloud` is for the former Ubuntu container and fails on NixOS.
+- It is reached only through `tailscale serve` as `https://athanor.<tailnet>.ts.net`; nginx listens on localhost. The serve settings and the node identity are in `/var/lib/tailscale`, not in the flake
+- `config/` and `data/` live in `/mnt/monad/nextcloud` on `mp0` (`monad`), bind mounted to `/var/www/html` because the database refers to that path. The code comes from the Nix store, and the database is on the root disk
+- Nextcloud is updated with `nix flake update` in `nixos/` and a rebuild, which runs `occ upgrade` on its own. Take a snapshot first (`pct snapshot 112 <name>` on yesod): going back a NixOS generation does not undo the database upgrade. Change `package` one major version at a time
+
 ## Immich (immich environment)
 `task deploy TF_ENV=immich` creates the unprivileged LXC `chokmah` (VMID 115) on yesod and runs Immich with Docker Compose in `/opt/immich` (`ansible/playbooks/setup-immich.yml`, role `immich`).
 - Photos and videos (`UPLOAD_LOCATION`) live on `/mnt/monad/immich`, a 500GB mount point on `monad`, so the container stays on yesod. PostgreSQL (`/var/lib/immich/postgres`) and the Docker images stay on the rootfs (`local-lvm`)
