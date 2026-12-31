@@ -39,7 +39,7 @@ kind: KubeAPIServerConfig
 resources:
   requests:
     cpu: 200m
-    memory: 2496Mi
+    memory: 2048Mi
 ---
 # Cluster default stays privileged: CSI node plugins, Alloy, node-exporter and the Tailscale proxies need host
 # access. Application namespaces get a stricter level from their Argo CD Application (namespaceLabels in
