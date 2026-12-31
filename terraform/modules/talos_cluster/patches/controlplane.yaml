@@ -29,6 +29,17 @@ apiVersion: v1alpha1
 kind: KubeSchedulerConfig
 extraArgs:
   bind-address: 0.0.0.0
+resources:
+  requests:
+    cpu: 10m
+    memory: 112Mi
+---
+apiVersion: v1alpha1
+kind: KubeAPIServerConfig
+resources:
+  requests:
+    cpu: 200m
+    memory: 2496Mi
 ---
 # Cluster default stays privileged: CSI node plugins, Alloy, node-exporter and the Tailscale proxies need host
 # access. Application namespaces get a stricter level from their Argo CD Application (namespaceLabels in
