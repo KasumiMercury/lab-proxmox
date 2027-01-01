@@ -30,3 +30,24 @@
   loop: "{{ pve_ceph_mgr_disabled_modules }}"
   when: item in (pve_ceph_mgr_modules.stdout | from_json).enabled_modules
   run_once: true
+
+- name: Check whether this node runs a Ceph mon
+  ansible.builtin.stat:
+    path: "/var/lib/ceph/mon/ceph-{{ ansible_facts['hostname'] }}"
+  register: pve_ceph_mon_dir
+
+- name: Let the mon write its log file
+  ansible.builtin.file:
+    path: "/var/log/ceph/ceph-mon.{{ ansible_facts['hostname'] }}.log"
+    state: touch
+    owner: ceph
+    group: ceph
+    mode: "0644"
+    access_time: preserve
+    modification_time: preserve
+  register: pve_ceph_mon_log
+  when: pve_ceph_mon_dir.stat.exists
+
+- name: Reopen the mon log file
+  ansible.builtin.command: ceph tell mon.{{ ansible_facts['hostname'] }} log reopen
+  when: pve_ceph_mon_log is changed
