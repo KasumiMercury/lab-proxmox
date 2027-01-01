@@ -18,3 +18,9 @@ pve_ceph_config:
   - who: osd
     option: bluestore_slow_ops_warn_lifetime
     value: "3600"
+  - who: mon
+    option: rocksdb_cache_size
+    value: "134217728"
+  - who: mon
+    option: mon_memory_target
+    value: "536870912"
