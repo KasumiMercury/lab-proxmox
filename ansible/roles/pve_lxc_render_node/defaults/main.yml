@@ -1,0 +1,3 @@
+---
+pve_lxc_render_node_vmids: []
+pve_lxc_render_node_device: /dev/dri/renderD128
