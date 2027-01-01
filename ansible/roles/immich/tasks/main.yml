@@ -68,15 +68,16 @@
   no_log: true
   tags: [immich]
 
-- name: Download docker-compose.yml of {{ immich_version }}
+- name: Download the compose files of {{ immich_version }}
   ansible.builtin.get_url:
-    url: "https://github.com/immich-app/immich/releases/download/{{ immich_version }}/docker-compose.yml"
-    dest: "{{ immich_dir }}/docker-compose.yml"
+    url: "https://github.com/immich-app/immich/releases/download/{{ immich_version }}/{{ item }}"
+    dest: "{{ immich_dir }}/{{ item }}"
     mode: "0644"
     force: true
+  loop: [docker-compose.yml, hwaccel.transcoding.yml]
   tags: [immich]
 
-- name: Publish the server on localhost only
+- name: Publish the server on localhost only and give it the render node
   ansible.builtin.copy:
     src: docker-compose.override.yml
     dest: "{{ immich_dir }}/docker-compose.override.yml"
@@ -97,6 +98,34 @@
     state: present
     pull: missing
     remove_orphans: true
+  tags: [immich]
+
+- name: Transcode videos on the GPU over VAAPI
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - immich_postgres
+      - psql
+      - -U
+      - postgres
+      - -d
+      - immich
+      - -Atc
+      - >-
+        INSERT INTO system_metadata (key, value)
+        VALUES ('system-config', jsonb_build_object('ffmpeg', '{{ immich_ffmpeg_accel | to_json }}'::jsonb))
+        ON CONFLICT (key) DO UPDATE
+        SET value = jsonb_set(system_metadata.value, '{ffmpeg}',
+          coalesce(system_metadata.value->'ffmpeg', '{}') || '{{ immich_ffmpeg_accel | to_json }}'::jsonb)
+        WHERE NOT coalesce(system_metadata.value->'ffmpeg', '{}') @> '{{ immich_ffmpeg_accel | to_json }}'::jsonb
+  register: immich_ffmpeg_config
+  changed_when: immich_ffmpeg_config.stdout == 'INSERT 0 1'
+  tags: [immich]
+
+- name: Restart the server to load the transcoding config
+  ansible.builtin.command: docker restart immich_server
+  when: immich_ffmpeg_config is changed
   tags: [immich]
 
 - name: Run tailscaled with userspace networking

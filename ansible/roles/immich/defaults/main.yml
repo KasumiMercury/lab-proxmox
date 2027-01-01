@@ -7,3 +7,7 @@ immich_db_data_location: /var/lib/immich/postgres
 
 # renovate: datasource=deb depName=tailscale registryUrl=https://pkgs.tailscale.com/stable/ubuntu?suite=noble&components=main&binaryArch=amd64
 immich_tailscale_version: 1.106.6
+
+immich_ffmpeg_accel:
+  accel: vaapi
+  accelDecode: true
