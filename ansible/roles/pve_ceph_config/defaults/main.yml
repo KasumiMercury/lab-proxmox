@@ -24,3 +24,7 @@ pve_ceph_config:
   - who: mon
     option: mon_memory_target
     value: "536870912"
+
+pve_ceph_mgr_disabled_modules:
+  - nfs
+  - restful
