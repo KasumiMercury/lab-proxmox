@@ -1,4 +1,7 @@
 services:
   immich-server:
+    extends:
+      file: hwaccel.transcoding.yml
+      service: vaapi
     ports: !override
       - 127.0.0.1:2283:2283

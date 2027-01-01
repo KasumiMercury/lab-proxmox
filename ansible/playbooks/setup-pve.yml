@@ -29,3 +29,9 @@
   hosts: hod
   roles:
     - pve_nvme_power
+
+- name: Give Immich the iGPU render node for transcoding
+  hosts: yesod
+  roles:
+    - role: pve_lxc_render_node
+      pve_lxc_render_node_vmids: [115]
