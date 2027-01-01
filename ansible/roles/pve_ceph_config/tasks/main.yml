@@ -17,3 +17,37 @@
     label: "{{ item.item.who }} {{ item.item.option }}: {{ item.stdout | trim }} -> {{ item.item.value }}"
   when: item.stdout | trim != item.item.value
   run_once: true
+
+- name: List the mgr modules
+  ansible.builtin.command: ceph mgr module ls --format json
+  register: pve_ceph_mgr_modules
+  changed_when: false
+  check_mode: false
+  run_once: true
+
+- name: Disable the unused mgr modules
+  ansible.builtin.command: ceph mgr module disable {{ item }}
+  loop: "{{ pve_ceph_mgr_disabled_modules }}"
+  when: item in (pve_ceph_mgr_modules.stdout | from_json).enabled_modules
+  run_once: true
+
+- name: Check whether this node runs a Ceph mon
+  ansible.builtin.stat:
+    path: "/var/lib/ceph/mon/ceph-{{ ansible_facts['hostname'] }}"
+  register: pve_ceph_mon_dir
+
+- name: Let the mon write its log file
+  ansible.builtin.file:
+    path: "/var/log/ceph/ceph-mon.{{ ansible_facts['hostname'] }}.log"
+    state: touch
+    owner: ceph
+    group: ceph
+    mode: "0644"
+    access_time: preserve
+    modification_time: preserve
+  register: pve_ceph_mon_log
+  when: pve_ceph_mon_dir.stat.exists
+
+- name: Reopen the mon log file
+  ansible.builtin.command: ceph tell mon.{{ ansible_facts['hostname'] }} log reopen
+  when: pve_ceph_mon_log is changed

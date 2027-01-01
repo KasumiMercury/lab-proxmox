@@ -7,8 +7,8 @@ containers = {
     hostname    = "chokmah"
     ostemplate  = "strix0:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst"
     cores       = 4
-    memory      = 6144
-    swap        = 2048
+    memory      = 4096
+    swap        = 1024
     rootfs_size = 32
     mountpoints = [
       { storage = "monad", size = 500, mp = "/mnt/monad" },
