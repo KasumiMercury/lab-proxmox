@@ -25,9 +25,9 @@ resource "proxmox_vm_qemu" "node" {
   # qemu-guest-agent comes from the schematic's system extension
   agent = 1
 
-  # Talos has no memory hotplug; the docs recommend turning ballooning off
+  # balloon = memory keeps the balloon deflated, so Talos (no memory hotplug) sees all of it; the device only reports free pages back to the host
   memory  = each.value.memory
-  balloon = 0
+  balloon = each.value.memory
 
   # Talos (nocloud) reads only the network config from the cloud-init drive; the machine config is applied over its API
   ipconfig0  = "ip=${each.value.ip_address}/${var.ip_prefix_length},gw=${var.gateway}"
