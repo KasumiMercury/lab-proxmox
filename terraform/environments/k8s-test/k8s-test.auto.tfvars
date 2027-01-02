@@ -1,6 +1,6 @@
 # Single-node Talos cluster for trying changes before the k8s environment (destroy it when done)
 # Keep the versions and schematic in sync with task pve:talos-template and environments/k8s
-talos_version      = "v1.14.8"
+talos_version      = "v1.15.0"
 kubernetes_version = "1.37.4"
 schematic_id       = "ce4c980550dd2ab1b17bbf2b08801c7eb59418eafe8f279833297925d67c7515"
 template           = "talos-template"
