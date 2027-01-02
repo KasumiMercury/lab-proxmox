@@ -14,7 +14,7 @@ vars:
   ANSIBLE_INVENTORY_FILE: 'inventory/{{.TF_ENV}}.ini'
 
 tasks:
-  inventory:
+  ans:inventory:
     desc: Generate Ansible inventory from Terraform outputs
     dir: '{{.TASKFILE_DIR}}/../terraform/environments/{{.TF_ENV}}'
     deps:
@@ -30,13 +30,13 @@ tasks:
         fi
         ANSIBLE_USE_PASSWORDS={{.ANSIBLE_USE_PASSWORDS}} ../../../ansible/scripts/generate_inventory.sh {{.TF_ENV}} ../../../ansible/{{.ANSIBLE_INVENTORY_FILE}}
 
-  run:
+  ans:run:
     desc: Run Ansible playbook for VM setup
     vars:
       ANSIBLE_PLAYBOOK: '{{.ANSIBLE_PLAYBOOK | default "playbooks/setup.yml"}}'
     dir: '{{.TASKFILE_DIR}}/../ansible'
     deps:
-      - inventory
+      - ans:inventory
       - ssh:agent
     cmds:
       - |
@@ -56,11 +56,11 @@ tasks:
         # Extra args after "--" go to ansible-playbook (e.g. -- --limit binah)
         ansible-playbook -i {{.ANSIBLE_INVENTORY_FILE}} $OPTS {{.ANSIBLE_PLAYBOOK}} {{.CLI_ARGS}}
 
-  ping:
+  ans:ping:
     desc: Test Ansible connection to VMs
     dir: '{{.TASKFILE_DIR}}/../ansible'
     deps:
-      - inventory
+      - ans:inventory
       - ssh:agent
     cmds:
       - |
@@ -80,9 +80,9 @@ tasks:
     desc: Terraform apply, then the Ansible playbook
     cmds:
       - task: apply
-      - task: run
+      - task: ans:run
 
-  hostvars-secrets:
+  ans:hostvars-secrets:
     desc: Generate per-host sops-encrypted host_vars (ansible_password, ansible_become_password) from Terraform outputs
     dir: '{{.TASKFILE_DIR}}/../terraform/environments/{{.TF_ENV}}'
     deps:
@@ -101,4 +101,4 @@ tasks:
           echo "Encrypted: ansible/inventory/host_vars/$VM_NAME/secrets.sops.yaml"
         done
         echo "Done. Generate inventory without passwords next:"
-        echo "task {{.TF_ENV}}:inventory"
+        echo "task {{.TF_ENV}}:ans:inventory"

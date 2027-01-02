@@ -4,7 +4,7 @@ includes:
   ansible:
     taskfile: ./ansible.yml
     flatten: true
-    excludes: [run, ping, deploy, hostvars-secrets]
+    excludes: ['ans:run', 'ans:ping', 'ans:hostvars-secrets', deploy]
     vars: { TF_ENV: '{{.TF_ENV}}' }
 
 tasks:
@@ -12,7 +12,7 @@ tasks:
     desc: "Build and activate a NixOS container ([ACTION=switch|test|boot|dry-activate], extra arguments after --)"
     dir: '{{.TASKFILE_DIR}}/../nixos'
     deps:
-      - inventory
+      - ans:inventory
       - ssh:agent
     vars:
       ACTION: '{{.ACTION | default "switch"}}'
