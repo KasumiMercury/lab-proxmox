@@ -1,0 +1,104 @@
+version: '3'
+
+includes:
+  terraform:
+    taskfile: ./terraform.yml
+    flatten: true
+    vars: { TF_ENV: '{{.TF_ENV}}' }
+  ssh:
+    taskfile: ./ssh.yml
+    internal: true
+
+vars:
+  ANSIBLE_USE_PASSWORDS: '{{.ANSIBLE_USE_PASSWORDS | default "false"}}'
+  ANSIBLE_INVENTORY_FILE: 'inventory/{{.TF_ENV}}.ini'
+
+tasks:
+  inventory:
+    desc: Generate Ansible inventory from Terraform outputs
+    dir: '{{.TASKFILE_DIR}}/../terraform/environments/{{.TF_ENV}}'
+    deps:
+      - init
+    cmds:
+      - |
+        echo "Generating Ansible inventory for {{.TF_ENV}} environment..."
+        export VM_INFO=$(terraform output -json vm_connection_info)
+        export CREDENTIALS=$(terraform output -json vm_credentials)
+        # Only fetch sensitive outputs if explicitly requested
+        if [ "{{.ANSIBLE_USE_PASSWORDS}}" = "true" ]; then
+          export PASSWORDS=$(terraform output -json vm_passwords)
+        fi
+        ANSIBLE_USE_PASSWORDS={{.ANSIBLE_USE_PASSWORDS}} ../../../ansible/scripts/generate_inventory.sh {{.TF_ENV}} ../../../ansible/{{.ANSIBLE_INVENTORY_FILE}}
+
+  run:
+    desc: Run Ansible playbook for VM setup
+    vars:
+      ANSIBLE_PLAYBOOK: '{{.ANSIBLE_PLAYBOOK | default "playbooks/setup.yml"}}'
+    dir: '{{.TASKFILE_DIR}}/../ansible'
+    deps:
+      - inventory
+      - ssh:agent
+    cmds:
+      - |
+        export SSH_AUTH_SOCK="${SSH_AUTH_SOCK:-{{.SSH_AGENT_SOCK}}}"
+        echo "Running Ansible playbook for {{.TF_ENV}} environment..."
+        OPTS=""
+        # Remote user (optional)
+        if [ -n "${ANSIBLE_REMOTE_USER:-}" ]; then
+          OPTS="$OPTS -u $ANSIBLE_REMOTE_USER"
+        fi
+        # Private key (optional)
+        if [ -n "${ANSIBLE_PRIVATE_KEY_FILE:-}" ]; then
+          OPTS="$OPTS --private-key $ANSIBLE_PRIVATE_KEY_FILE"
+        fi
+        echo "Using inventory: {{.ANSIBLE_INVENTORY_FILE}}"
+        echo "Using playbook: {{.ANSIBLE_PLAYBOOK}}"
+        # Extra args after "--" go to ansible-playbook (e.g. -- --limit binah)
+        ansible-playbook -i {{.ANSIBLE_INVENTORY_FILE}} $OPTS {{.ANSIBLE_PLAYBOOK}} {{.CLI_ARGS}}
+
+  ping:
+    desc: Test Ansible connection to VMs
+    dir: '{{.TASKFILE_DIR}}/../ansible'
+    deps:
+      - inventory
+      - ssh:agent
+    cmds:
+      - |
+        export SSH_AUTH_SOCK="${SSH_AUTH_SOCK:-{{.SSH_AGENT_SOCK}}}"
+        echo "Testing Ansible connection for {{.TF_ENV}} environment..."
+        OPTS=""
+        if [ -n "${ANSIBLE_REMOTE_USER:-}" ]; then
+          OPTS="$OPTS -u $ANSIBLE_REMOTE_USER"
+        fi
+        if [ -n "${ANSIBLE_PRIVATE_KEY_FILE:-}" ]; then
+          OPTS="$OPTS --private-key $ANSIBLE_PRIVATE_KEY_FILE"
+        fi
+        echo "Using inventory: {{.ANSIBLE_INVENTORY_FILE}}"
+        ansible -i {{.ANSIBLE_INVENTORY_FILE}} $OPTS all -m ping
+
+  deploy:
+    desc: Terraform apply, then the Ansible playbook
+    cmds:
+      - task: apply
+      - task: run
+
+  hostvars-secrets:
+    desc: Generate per-host sops-encrypted host_vars (ansible_password, ansible_become_password) from Terraform outputs
+    dir: '{{.TASKFILE_DIR}}/../terraform/environments/{{.TF_ENV}}'
+    deps:
+      - init
+    cmds:
+      - |
+        echo "Generating encrypted host_vars from Terraform outputs for {{.TF_ENV}}..."
+        VM_INFO=$(terraform output -json vm_connection_info)
+        PASSWORDS=$(terraform output -json vm_passwords)
+        echo "$VM_INFO" | jq -r 'keys[]' | while read vm_key; do
+          VM_NAME=$(echo "$VM_INFO" | jq -r ".\"$vm_key\".name")
+          HV_FILE=../../../ansible/inventory/host_vars/$VM_NAME/secrets.sops.yaml
+          mkdir -p "$(dirname "$HV_FILE")"
+          echo "$PASSWORDS" | jq --arg k "$vm_key" '{ansible_password: .[$k], ansible_become_password: .[$k]}' \
+            | sops encrypt --filename-override "$HV_FILE" --input-type json --output-type yaml /dev/stdin > "$HV_FILE"
+          echo "Encrypted: ansible/inventory/host_vars/$VM_NAME/secrets.sops.yaml"
+        done
+        echo "Done. Generate inventory without passwords next:"
+        echo "task {{.TF_ENV}}:inventory"

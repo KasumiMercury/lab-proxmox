@@ -1,0 +1,9 @@
+version: '3'
+
+includes:
+  nixos:
+    taskfile: ../../../taskfiles/nixos.yml
+    flatten: true
+    vars:
+      TF_ENV: nextcloud
+      HOST: athanor

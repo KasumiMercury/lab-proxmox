@@ -1,0 +1,28 @@
+version: '3'
+
+includes:
+  ansible:
+    taskfile: ./ansible.yml
+    flatten: true
+    excludes: [run, ping, deploy, hostvars-secrets]
+    vars: { TF_ENV: '{{.TF_ENV}}' }
+
+tasks:
+  rebuild:
+    desc: "Build and activate a NixOS container ([ACTION=switch|test|boot|dry-activate], extra arguments after --)"
+    dir: '{{.TASKFILE_DIR}}/../nixos'
+    deps:
+      - inventory
+      - ssh:agent
+    vars:
+      ACTION: '{{.ACTION | default "switch"}}'
+    cmds:
+      - |
+        export SSH_AUTH_SOCK="${SSH_AUTH_SOCK:-{{.SSH_AGENT_SOCK}}}"
+        ADDR=$(awk -v h="{{.HOST}}" '$1 == h { sub("ansible_host=", "", $2); print $2; exit }' ../ansible/{{.ANSIBLE_INVENTORY_FILE}})
+        if [ -z "$ADDR" ]; then
+          echo "{{.HOST}} is not in ansible/{{.ANSIBLE_INVENTORY_FILE}}" >&2
+          exit 1
+        fi
+        nix run --inputs-from . nixpkgs#nixos-rebuild-ng -- {{.ACTION}} --flake ".#{{.HOST}}" \
+          --target-host "root@$ADDR" --build-host "root@$ADDR" {{.CLI_ARGS}}

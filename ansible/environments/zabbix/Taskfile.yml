@@ -1,0 +1,17 @@
+version: '3'
+
+includes:
+  ssh:
+    taskfile: ../../../taskfiles/ssh.yml
+    internal: true
+
+tasks:
+  setup:
+    desc: Set up Zabbix with TimescaleDB on strix (network devices over SNMP, agent 2 on the Proxmox nodes)
+    dir: '{{.TASKFILE_DIR}}/../..'
+    deps:
+      - ssh:agent
+    cmds:
+      - |
+        export SSH_AUTH_SOCK="${SSH_AUTH_SOCK:-{{.SSH_AGENT_SOCK}}}"
+        ansible-playbook -i inventory/hosts.yml --ask-become-pass playbooks/setup-zabbix.yml {{.CLI_ARGS}}

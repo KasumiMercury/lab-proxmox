@@ -25,7 +25,7 @@
       ],
       "commitMessageAction": "Update flake.lock",
       "prBodyNotes": [
-        "After merging, take a snapshot of CT 112 and run `task nixos:rebuild` for `gnosis` and `athanor`: the update can contain a new Nextcloud release, whose database upgrade cannot be undone by a rollback."
+        "After merging, take a snapshot of CT 112 and run `task samba:rebuild` and `task nextcloud:rebuild`: the update can contain a new Nextcloud release, whose database upgrade cannot be undone by a rollback."
       ]
     }
   },
@@ -71,10 +71,10 @@
     },
     {
       "customType": "regex",
-      "description": "Talos version of the Talos clusters (Terraform) and of the VM template (task proxmox:talos-template)",
+      "description": "Talos version of the Talos clusters (Terraform) and of the VM template (task pve:talos-template)",
       "managerFilePatterns": [
         "/^terraform/environments/[^/]+/[^/]+\\.auto\\.tfvars$/",
-        "/^Taskfile\\.yml$/"
+        "/^ansible/environments/pve/Taskfile\\.yml$/"
       ],
       "matchStrings": [
         "talos_version\\s*=\\s*\"(?<currentValue>[^\"]+)\"",

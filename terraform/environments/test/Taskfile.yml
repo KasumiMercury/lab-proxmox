@@ -1,0 +1,8 @@
+version: '3'
+
+includes:
+  ansible:
+    taskfile: ../../../taskfiles/ansible.yml
+    flatten: true
+    vars:
+      TF_ENV: test
