@@ -1,35 +1,59 @@
-# Ansible Ops
+# Ansible
+
+Ansible configures the Debian LXC containers, the Ubuntu test VM, the Proxmox nodes, and the NAS (`strix`). Roles live in `roles/` (`roles_path` in `ansible.cfg`).
+
+Talos clusters (`k8s`, `k8s-test`) are not managed by Ansible; see [terraform/environments/k8s/README.md](../terraform/environments/k8s/README.md). NixOS containers (`samba`, `nextcloud`) use `<env>:rebuild` rather than Ansible (`<env>:inventory` is only used to look up the container's IP).
+
+## Environments
+
+- Terraform-backed (generated inventory):
+  - [immich](../terraform/environments/immich/README.md) (`playbooks/setup-immich.yml`)
+  - [arcane](../terraform/environments/arcane/README.md) (`playbooks/setup-arcane.yml`)
+  - [test](../terraform/environments/test/README.md) (`playbooks/setup.yml`)
+- Static inventory (`inventory/hosts.yml`, groups `pve` and `nas` — hosts not created by Terraform):
+  - [pve](environments/pve/README.md) (`playbooks/setup-pve.yml`, `playbooks/setup-pve-firewall.yml`)
+  - [monitoring](environments/monitoring/README.md) (`playbooks/setup-monitoring.yml`)
+  - [zabbix](environments/zabbix/README.md) (`playbooks/setup-zabbix.yml`)
 
 ## Inventory
-- Generate: `task ansible:generate-inventory TF_ENV=<env>`
-- File: `ansible/inventory/<env>.ini` with group `[<env>]`
 
-## Inventory groups
-- `scripts/generate_inventory.sh` writes `[<env>]` with every VM. VMs with a non-empty Terraform `role` are also listed in `[<env>_<role>]` (hyphens become underscores), e.g. `test_<role>`
+- Generate for a Terraform environment: `task <env>:inventory` -> `inventory/<env>.ini`.
+- `scripts/generate_inventory.sh` writes `[<env>]` with every VM or container. Hosts with a non-empty Terraform `role` are also listed in `[<env>_<role>]` (hyphens become underscores), e.g. `arcane_manager` or `test_<role>`.
+- Static hosts (`hod`, `yesod`, `netzach` in `pve`; `strix` in `nas`) are defined in `inventory/hosts.yml`.
 
 ## Playbooks
-- `playbooks/setup.yml`: waits for SSH, then applies role `baseline` (Japanese locale, timezone, keyboard, bashtop)
-- `task ansible:run TF_ENV=<env>` uses `playbooks/setup-<env>.yml` when it exists, otherwise `playbooks/setup.yml`
-- Roles live in `roles/` (`roles_path` in `ansible.cfg`). The k8s environment (Talos) is not managed by Ansible; see "Kubernetes" in the top-level README
 
-- `playbooks/setup-monitoring.yml` (`task monitoring:setup`): uses the static `inventory/hosts.yml` (groups `pve` and `nas`, hosts not created by Terraform) instead of a generated one. Roles `monitoring_server` (strix) and `pve_monitoring` (Proxmox nodes); see "Monitoring" in the top-level README
-- `playbooks/setup-pve.yml` (`task pve:setup`): Proxmox node tuning on the static `inventory/hosts.yml`. Role `pve_ceph_config` sets the Ceph config database options listed in its defaults (`ceph config set`, run once for the cluster). Role `pve_nvme_power` limits NVMe APST on hod (kernel command line for the next boot, sysfs for the running system)
-- `playbooks/setup-zabbix.yml` (`task zabbix:setup`): role `zabbix_server` on strix and `zabbix_agent` on the Proxmox nodes (static `inventory/hosts.yml`); see "Zabbix" in the top-level README
+- `playbooks/setup.yml`: waits for SSH, gathers facts, then applies role `baseline` (Japanese locale `ja_JP.UTF-8`, timezone `Asia/Tokyo`, Japanese keyboard layout, `bashtop`).
+- `taskfiles/ansible.yml` defaults `ANSIBLE_PLAYBOOK` to `playbooks/setup.yml`. Environments with a service playbook (`immich`, `arcane`) set `ANSIBLE_PLAYBOOK` in their own `Taskfile.yml`.
+- Override the playbook on any run with `ANSIBLE_PLAYBOOK=...`, and pass extra `ansible-playbook` flags after `--` (for example, `task arcane:run -- --limit binah --check --diff`).
 
-## Versions
-- Every version a role installs is a variable in `roles/<role>/defaults/main.yml` with a `# renovate: datasource=... depName=... [registryUrl=...]` comment on the line above; Renovate (custom regex manager in `../renovate.json`) opens the bump PRs, and rerunning the playbook applies them
-- Covered: Docker images, release binaries (vmagent), PyPI (pve-exporter), Grafana plugins and dashboards, and packages from vendor apt repositories pinned as `pkg=<version>` (Tailscale on the containers, `datasource=deb`)
-- Not pinned: packages from the distribution (security updates), Tailscale on hod (it updates itself) and the major series that need a migration of their own (`zabbix_agent_series`)
+## SSH auth
 
-## SSH Auth
-- `ANSIBLE_USE_PASSWORDS`: `true` or `false` (default: `false`) to include/exclude passwords in inventory
+Key-based authentication is the default, with `ssh:agent` loading the SSH key automatically (see [the root README](../README.md#ssh-agent)).
+
+- `ANSIBLE_USE_PASSWORDS`: `true` or `false` (default `false`) to include or exclude passwords when generating `inventory/<env>.ini`.
+- `ANSIBLE_REMOTE_USER`: overrides the SSH user for `<env>:run` and `<env>:ping`.
+- `ANSIBLE_PRIVATE_KEY_FILE`: overrides the private key path, e.g. `ANSIBLE_PRIVATE_KEY_FILE=~/.ssh/id_ed25519 task test:ping`.
+- `ANSIBLE_SSH_ARGS`: disable host key checking when needed:
+  ```bash
+  export ANSIBLE_SSH_ARGS='-o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no'
+  ```
 
 ## Secrets
-- `inventory/{host,group}_vars/**/*.sops.yaml` are sops-encrypted and decrypted by the `community.sops.sops` vars plugin (enabled in `ansible.cfg`)
-- Generate per-host secrets: `task ansible:hostvars-secrets-generate TF_ENV=<env>` → `inventory/host_vars/<vm>/secrets.sops.yaml`
-- Inventory without passwords: `ANSIBLE_USE_PASSWORDS=false task ansible:generate-inventory TF_ENV=<env>`
 
-## Other
-- `ANSIBLE_REMOTE_USER` overrides the remote user
-- `ANSIBLE_PRIVATE_KEY_FILE=~/.ssh/id_ed25519 task ansible:test-connection TF_ENV=test` to verify the key path
+- `inventory/{host,group}_vars/**/*.sops.yaml` are encrypted with sops and decrypted on inventory load by the `community.sops.sops` vars plugin enabled in `ansible.cfg` (see [the root README](../README.md#secrets)).
+- Generate per-host secrets (`ansible_password` and `ansible_become_password`) from Terraform outputs:
+  ```bash
+  task <env>:hostvars-secrets   # -> inventory/host_vars/<vm>/secrets.sops.yaml
+  ```
+- Generate an inventory without inline passwords afterwards:
+  ```bash
+  ANSIBLE_USE_PASSWORDS=false task <env>:inventory
+  ```
 
+## Versions
+
+- Every pinned version a role installs is a variable in `roles/<role>/defaults/main.yml` with a `# renovate: datasource=... depName=... [registryUrl=...]` comment on the line above. The same comment format works in `kubernetes/*.yaml` (e.g. `argocd.yaml`).
+- Renovate (custom regex managers in `../renovate.json`) opens bump PRs, and rerunning the playbook applies them.
+- Covered: Docker images, release binaries (`vmagent`), PyPI packages (`prometheus-pve-exporter`), Grafana plugins and dashboards (tracked through custom datasources for the grafana.com API), and packages from vendor apt repositories pinned as `pkg=<version>` (Tailscale on the containers, `datasource=deb`).
+- Not pinned: distribution packages (security updates), Tailscale on `hod` (updates itself), and major series that require their own migration (`zabbix_agent_series`).
