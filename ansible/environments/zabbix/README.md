@@ -35,6 +35,7 @@ Docker Compose project in `/srv/zabbix` (`ansible/roles/zabbix_server/`):
 - `timescaledb-tune` sizes PostgreSQL for `timescaledb_tune_memory` (`1GB`) when the database is initialized.
 - `max_connections` is overridden on the command line (`timescaledb_max_connections`, `100`): `timescaledb-tune` caps it at `25` for that memory size, while the Zabbix server alone needs about `30`.
 - On each run, the role executes `ALTER EXTENSION timescaledb UPDATE` and restarts `zabbix-server` if the extension changed.
+- A database created by Zabbix 7.4 does not get a `history_json` hypertable from the 8.0 upgrade; the role then stops `zabbix-server` and runs the image's `timescaledb.sql`.
 
 ### Slack notifications
 
@@ -89,5 +90,11 @@ Second play of `ansible/playbooks/setup-zabbix.yml` (`ansible/roles/zabbix_agent
 
 Versions (`timescaledb_version`, `zabbix_version`, `zabbix_tailscale_version`) live in `ansible/roles/zabbix_server/defaults/main.yml` and `zabbix_agent_series` in `ansible/roles/zabbix_agent/defaults/main.yml` (see [ansible/README.md](../../README.md#versions)).
 
+- **A new Zabbix major upgrades the database on start and cannot be rolled back.** Copy the data directory on `strix` first, with the stack stopped; to go back, restore the copy and the previous `zabbix_version`:
+  ```bash
+  cd /srv/zabbix && sudo docker compose stop && sudo cp -a data/postgres data/postgres.bak
+  ```
+  The new server refuses to upgrade for about a minute while the old one still counts as running, and Docker restarts it until then.
+- Changing `zabbix_agent_series` also upgrades the installed agent package.
 - Zabbix Docker tags are `ubuntu-x.y.z` (regex versioning in `renovate.json`).
 - **TimescaleDB updates require manual approval** on the Renovate Dependency Dashboard: Zabbix only supports the TimescaleDB versions listed in its installation requirements, and the PostgreSQL major in the tag (`-pg17`) **cannot** be changed in place.
