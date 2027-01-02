@@ -43,7 +43,7 @@ Install the required tools (`terraform`, `task`, `ansible`, `sops`, `age`, `jq`,
 
 ## Workflow and task naming
 
-Each environment is a Task namespace (`task <env>:<action>`). Run `task --list` to see every available task. An environment's tasks also run without the namespace prefix from inside its directory (for example, `cd terraform/environments/immich && task plan`).
+Each environment is a Task namespace (`task <env>:<action>`). `ans:` marks the tasks that run Ansible or prepare its inventory and secrets. Run `task --list` to see every available task. An environment's tasks also run without the namespace prefix from inside its directory (for example, `cd terraform/environments/immich && task plan`).
 
 Short namespace aliases: `mon` for `monitoring`, `zbx` for `zabbix`. Task alias: `ssh:key` for `ssh:agent`.
 
@@ -51,25 +51,25 @@ Typical lifecycle for a Terraform + Ansible environment (such as `test`):
 
 1. `task test:plan`
 2. `task test:apply`
-3. `task test:inventory`
-4. `task test:ping`
-5. `task test:run`
+3. `task test:ans:inventory`
+4. `task test:ans:ping`
+5. `task test:ans:run`
 6. `task test:destroy`
 
-`task test:deploy` runs `apply` and `run` (which depends on `inventory` and `ssh:agent`) in one go. Every Terraform-backed task depends on `<env>:init`, which runs once per invocation.
+`task test:deploy` runs `apply` and `ans:run` (which depends on `ans:inventory` and `ssh:agent`) in one go. Every Terraform-backed task depends on `<env>:init`, which runs once per invocation.
 
 Which tasks an environment exposes depends on how it is managed:
 
 - All Terraform environments: `init`, `plan`, `apply`, `destroy`, `output`
-- Non-Talos Terraform environments (`samba`, `nextcloud`, `immich`, `arcane`, `test`): `passwords`, `inventory`
-- Ansible-managed Terraform environments (`immich`, `arcane`, `test`): `ping`, `run`, `deploy`, `hostvars-secrets`
+- Non-Talos Terraform environments (`samba`, `nextcloud`, `immich`, `arcane`, `test`): `passwords`, `ans:inventory`
+- Ansible-managed Terraform environments (`immich`, `arcane`, `test`): `ans:ping`, `ans:run`, `deploy`, `ans:hostvars-secrets`
 - NixOS environments (`samba`, `nextcloud`): `rebuild`
 - Talos environments (`k8s`, `k8s-test`): `config`, `hod-config`, `tunnel`, `bootstrap`, `argocd-password`, `argocd-ui`
 - Static Ansible environments (`pve`, `monitoring`, `zabbix`): `setup` (plus `firewall`, `snippet`, `talos-template`, `lxc-templates` under `pve`)
 
 ## SSH agent
 
-Tasks that connect over SSH (`<env>:ping`, `<env>:run`, `<env>:deploy`, `<env>:rebuild`, `pve:setup`, `pve:firewall`, `monitoring:setup`, `zabbix:setup`) depend on `ssh:agent` (alias `ssh:key`), which ensures the SSH key is loaded in an `ssh-agent`:
+Tasks that connect over SSH (`<env>:ans:ping`, `<env>:ans:run`, `<env>:deploy`, `<env>:rebuild`, `pve:setup`, `pve:firewall`, `monitoring:setup`, `zabbix:setup`) depend on `ssh:agent` (alias `ssh:key`), which ensures the SSH key is loaded in an `ssh-agent`:
 
 - If the shell already has an agent (`SSH_AUTH_SOCK`), the key is added there. Otherwise an agent is started on a fixed socket (`~/.ssh/lab-proxmox-agent.sock`) shared by all tasks, so the passphrase is asked once per boot, not per task.
 - Key path: `SSH_KEY_FILE`, falling back to `ANSIBLE_PRIVATE_KEY_FILE`, then `~/.ssh/id_ed25519`. Put the matching `.pub` next to it, or the task derives it once.
@@ -105,7 +105,7 @@ Containers are unprivileged LXCs managed by `terraform/modules/proxmox_lxc`, run
 - Declaration and credentials: containers are declared in `containers` (`<env>.auto.tfvars`) with credentials in `credentials_ct` (`<env>_credential.sops.json`). They log in over SSH as `root` with the keys in `ssh_key`.
 - Creation-only fields: `ostemplate`, `password`, and `ssh_public_keys` are only applied at creation; later changes are ignored (`ignore_changes`).
 - Backups: mount points are excluded from `vzdump` backups unless `backup = true` is set in `mountpoints`.
-- Debian containers (`immich`, `arcane`): configured with `task <env>:run` or `task <env>:deploy` (see [ansible/README.md](ansible/README.md)).
+- Debian containers (`immich`, `arcane`): configured with `task <env>:ans:run` or `task <env>:deploy` (see [ansible/README.md](ansible/README.md)).
 
 ### NixOS containers
 
@@ -117,7 +117,7 @@ task <env>:rebuild -- --rollback             # roll back one generation
 
 - Configuration lives in the `nixos/` flake (`samba:rebuild`, `nextcloud:rebuild`). The flake is evaluated on this machine and built in the container (`--build-host`), so an arm64 Mac needs no Linux builder.
 - You can also roll back inside the container with `nixos-rebuild switch --rollback --no-reexec`. Rollback reverts the system only, not data.
-- Do not run Ansible against NixOS containers: the `baseline` role uses `apt` and fails there (`run` and `deploy` are excluded on NixOS environments).
+- Do not run Ansible against NixOS containers: the `baseline` role uses `apt` and fails there (`ans:run` and `deploy` are excluded on NixOS environments).
 
 ### Destroying a container
 
@@ -137,7 +137,7 @@ Destroying a container deletes every volume it owns, mount point data included. 
   sops ansible/inventory/host_vars/strix/secrets.sops.yaml
   ```
 - Terraform: `<env>:plan`, `<env>:apply`, and `<env>:destroy` decrypt `<env>_credential.sops.json` into a FIFO (`sops exec-file`) and pass it as `-var-file`, so no plaintext is written to disk. Environments without one (`k8s`, `k8s-test`) run plain `terraform`.
-- Ansible: the `community.sops.sops` vars plugin (`ansible/ansible.cfg`) decrypts `ansible/inventory/{host,group}_vars/**/*.sops.yaml` when the inventory loads (`sops` must be on `PATH`; `mise` installs it). See [ansible/README.md](ansible/README.md#secrets) for per-host secret generation (`<env>:hostvars-secrets`).
+- Ansible: the `community.sops.sops` vars plugin (`ansible/ansible.cfg`) decrypts `ansible/inventory/{host,group}_vars/**/*.sops.yaml` when the inventory loads (`sops` must be on `PATH`; `mise` installs it). See [ansible/README.md](ansible/README.md#secrets) for per-host secret generation (`<env>:ans:hostvars-secrets`).
 - After adding or removing a key in `.sops.yaml`, re-encrypt all secret files with:
   ```bash
   task secrets:updatekeys

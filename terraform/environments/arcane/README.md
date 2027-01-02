@@ -4,13 +4,13 @@
 
 ## Commands
 
-Run from the repository root (or without the `arcane:` prefix from this directory). Common Terraform and Ansible tasks (`plan`, `apply`, `inventory`, `ping`, `hostvars-secrets`, `output`, `passwords`) follow [workflow and task naming](../../../README.md#workflow-and-task-naming):
+Run from the repository root (or without the `arcane:` prefix from this directory). Common Terraform and Ansible tasks (`plan`, `apply`, `ans:inventory`, `ans:ping`, `ans:hostvars-secrets`, `output`, `passwords`) follow [workflow and task naming](../../../README.md#workflow-and-task-naming):
 
 ```bash
-task arcane:deploy                       # arcane:apply, then arcane:run
-task arcane:run                          # runs ansible/playbooks/setup-arcane.yml
-task arcane:run -- --limit arcane_agent --tags arcane -e arcane_agent_token=<token>   # enroll agents
-task arcane:run -- --ssh-common-args='-o ProxyJump=root@hod'                          # off the LAN
+task arcane:deploy                       # arcane:apply, then arcane:ans:run
+task arcane:ans:run                      # runs ansible/playbooks/setup-arcane.yml
+task arcane:ans:run -- --limit arcane_agent --tags arcane -e arcane_agent_token=<token>   # enroll agents
+task arcane:ans:run -- --ssh-common-args='-o ProxyJump=root@hod'                          # off the LAN
 ```
 
 **Destroying these containers**: `task arcane:destroy` fails while `prevent_destroy` is set (and the Proxmox `protection` flag blocks removal on the nodes). Destroying a container deletes its local Docker volumes; see [destroying a container](../../../README.md#destroying-a-container) for the removal procedure.
@@ -33,11 +33,11 @@ task arcane:run -- --ssh-common-args='-o ProxyJump=root@hod'                    
    ```bash
    tailscale up --advertise-tags=tag:container
    ```
-   Then rerun `task arcane:run` so `tailscale serve`, `ARCANE_APP_URL`, and the OpenTelemetry Collector are configured.
+   Then rerun `task arcane:ans:run` so `tailscale serve`, `ARCANE_APP_URL`, and the OpenTelemetry Collector are configured.
 5. First login to the manager UI (`https://kether.<tailnet>.ts.net`): username `arcane`, initial password in `/var/lib/docker/volumes/arcane_arcane-data/_data/initial-admin-password` on `kether`. Set a new password before anything else (the API returns `403` until then).
 6. Enroll the agents: create a token in `Agents -> Enrollment Tokens` (`Max Uses: 2` covers both agents), then run:
    ```bash
-   task arcane:run -- --limit arcane_agent --tags arcane -e arcane_agent_token=<token>
+   task arcane:ans:run -- --limit arcane_agent --tags arcane -e arcane_agent_token=<token>
    ```
    The token is written to `/opt/arcane/.env` on the agents; once enrolled, each agent keeps its identity in its data volume.
 

@@ -4,11 +4,11 @@ Ubuntu cloud-init test VM (`test-vm`) on `hod` for verifying Terraform and Ansib
 
 ## Commands
 
-Run from the repository root (or without the `test:` prefix from this directory). Common Terraform and Ansible tasks (`plan`, `apply`, `inventory`, `ping`, `hostvars-secrets`, `output`, `passwords`, `destroy`) follow [workflow and task naming](../../../README.md#workflow-and-task-naming):
+Run from the repository root (or without the `test:` prefix from this directory). Common Terraform and Ansible tasks (`plan`, `apply`, `ans:inventory`, `ans:ping`, `ans:hostvars-secrets`, `output`, `passwords`, `destroy`) follow [workflow and task naming](../../../README.md#workflow-and-task-naming):
 
 ```bash
-task test:deploy                         # test:apply, then test:run
-task test:run                            # runs ansible/playbooks/setup.yml (role baseline)
+task test:deploy                         # test:apply, then test:ans:run
+task test:ans:run                        # runs ansible/playbooks/setup.yml (role baseline)
 ```
 
 ## VM details

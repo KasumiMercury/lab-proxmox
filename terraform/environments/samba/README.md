@@ -4,14 +4,14 @@ Samba file server running in an unprivileged NixOS LXC (`gnosis`) on `yesod`.
 
 ## Commands
 
-Run from the repository root (or without the `samba:` prefix from this directory). Common Terraform tasks (`plan`, `apply`, `output`, `passwords`, `inventory`) follow [workflow and task naming](../../../README.md#workflow-and-task-naming):
+Run from the repository root (or without the `samba:` prefix from this directory). Common Terraform tasks (`plan`, `apply`, `output`, `passwords`, `ans:inventory`) follow [workflow and task naming](../../../README.md#workflow-and-task-naming):
 
 ```bash
 task samba:rebuild                       # build and activate NixOS on gnosis (ACTION=test to test without boot default)
 task samba:rebuild -- --rollback         # roll back one NixOS generation (system only, not data)
 ```
 
-Do not run Ansible against this container (NixOS; `run` and `deploy` are excluded). For shared LXC rules and NixOS rebuild details, see [NixOS and Debian containers](../../../README.md#nixos-and-debian-containers).
+Do not run Ansible against this container (NixOS; `ans:run` and `deploy` are excluded). For shared LXC rules and NixOS rebuild details, see [NixOS and Debian containers](../../../README.md#nixos-and-debian-containers).
 
 **Destroying this container**: `task samba:destroy` fails while `prevent_destroy` is set (and the Proxmox `protection` flag blocks removal on the node). Destroying the container deletes `mp0` and all share data; see [destroying a container](../../../README.md#destroying-a-container) for the removal procedure.
 

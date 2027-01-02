@@ -4,12 +4,12 @@ Immich photo and video server running with Docker Compose in an unprivileged Deb
 
 ## Commands
 
-Run from the repository root (or without the `immich:` prefix from this directory). Common Terraform and Ansible tasks (`plan`, `apply`, `inventory`, `ping`, `hostvars-secrets`, `output`, `passwords`) follow [workflow and task naming](../../../README.md#workflow-and-task-naming):
+Run from the repository root (or without the `immich:` prefix from this directory). Common Terraform and Ansible tasks (`plan`, `apply`, `ans:inventory`, `ans:ping`, `ans:hostvars-secrets`, `output`, `passwords`) follow [workflow and task naming](../../../README.md#workflow-and-task-naming):
 
 ```bash
-task immich:deploy                       # immich:apply, then immich:run
-task immich:run                          # runs ansible/playbooks/setup-immich.yml
-task immich:run -- --ssh-common-args='-o ProxyJump=root@hod'   # off the LAN
+task immich:deploy                       # immich:apply, then immich:ans:run
+task immich:ans:run                      # runs ansible/playbooks/setup-immich.yml
+task immich:ans:run -- --ssh-common-args='-o ProxyJump=root@hod'   # off the LAN
 ```
 
 **Destroying this container**: `task immich:destroy` fails while `prevent_destroy` is set (and the Proxmox `protection` flag blocks removal on the node). Destroying the container deletes `mp0` and all uploaded media; see [destroying a container](../../../README.md#destroying-a-container) for the removal procedure.
@@ -31,10 +31,10 @@ task immich:run -- --ssh-common-args='-o ProxyJump=root@hod'   # off the LAN
    ```
 4. Configure and start Immich (runs `ansible/playbooks/setup-immich.yml`):
    ```bash
-   task immich:run
+   task immich:ans:run
    ```
-   Once CT 115 already has the render node, `task immich:deploy` runs `apply` and `run` together.
-5. Log in to Tailscale inside `chokmah`, then rerun `task immich:run` so the role configures `tailscale serve`:
+   Once CT 115 already has the render node, `task immich:deploy` runs `apply` and `ans:run` together.
+5. Log in to Tailscale inside `chokmah`, then rerun `task immich:ans:run` so the role configures `tailscale serve`:
    ```bash
    tailscale up --advertise-tags=tag:container
    ```

@@ -4,14 +4,14 @@ Nextcloud running in an unprivileged NixOS LXC (`athanor`) on `yesod`.
 
 ## Commands
 
-Run from the repository root (or without the `nextcloud:` prefix from this directory). Common Terraform tasks (`plan`, `apply`, `output`, `passwords`, `inventory`) follow [workflow and task naming](../../../README.md#workflow-and-task-naming):
+Run from the repository root (or without the `nextcloud:` prefix from this directory). Common Terraform tasks (`plan`, `apply`, `output`, `passwords`, `ans:inventory`) follow [workflow and task naming](../../../README.md#workflow-and-task-naming):
 
 ```bash
 task nextcloud:rebuild                   # build and activate NixOS on athanor (ACTION=test to test without boot default)
 task nextcloud:rebuild -- --rollback     # roll back one NixOS generation (does not undo database upgrades)
 ```
 
-Do not run Ansible against this container (NixOS; `run` and `deploy` are excluded). For shared LXC rules and NixOS rebuild details, see [NixOS and Debian containers](../../../README.md#nixos-and-debian-containers).
+Do not run Ansible against this container (NixOS; `ans:run` and `deploy` are excluded). For shared LXC rules and NixOS rebuild details, see [NixOS and Debian containers](../../../README.md#nixos-and-debian-containers).
 
 **Destroying this container**: `task nextcloud:destroy` fails while `prevent_destroy` is set (and the Proxmox `protection` flag blocks removal on the node). Destroying the container deletes `mp0` and all Nextcloud data; see [destroying a container](../../../README.md#destroying-a-container) for the removal procedure.
 
