@@ -118,7 +118,7 @@
       jsonrpc: "2.0"
       method: host.get
       id: 1
-      params: { output: [hostid], filter: { host: Zabbix server }, selectInterfaces: [interfaceid, type, main, useip, dns] }
+      params: { output: [hostid], filter: { host: Zabbix server }, selectInterfaces: [interfaceid, type, main, useip, ip, dns, port, details] }
   register: zabbix_server_host
   failed_when: zabbix_server_host.json.error is defined
 
@@ -128,14 +128,20 @@
     method: POST
     body_format: json
     headers: "{{ zabbix_api_headers }}"
-    body: { jsonrpc: "2.0", method: hostinterface.update, id: 1, params: { interfaceid: "{{ item.interfaceid }}", useip: 0, dns: zabbix-agent } }
+    body:
+      jsonrpc: "2.0"
+      method: host.update
+      id: 1
+      params:
+        hostid: "{{ zabbix_server_host.json.result[0].hostid }}"
+        interfaces: "{{ interfaces | difference(agent) + [agent[0] | combine({'useip': 0, 'dns': 'zabbix-agent'})] }}"
   register: zabbix_agent_interface_update
   failed_when: zabbix_agent_interface_update.json.error is defined
   changed_when: true
-  when: item.type == '1' and item.main == '1' and (item.useip == '1' or item.dns != 'zabbix-agent')
-  loop: "{{ zabbix_server_host.json.result | map(attribute='interfaces') | flatten }}"
-  loop_control:
-    label: "{{ item.interfaceid }}"
+  when: agent | length > 0 and (agent[0].useip == '1' or agent[0].dns != 'zabbix-agent')
+  vars:
+    interfaces: "{{ zabbix_server_host.json.result | map(attribute='interfaces') | flatten }}"
+    agent: "{{ interfaces | selectattr('type', 'equalto', '1') | selectattr('main', 'equalto', '1') | list }}"
 
 - name: Collect the hosts to register
   ansible.builtin.set_fact:

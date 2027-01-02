@@ -1,6 +1,6 @@
 ---
 # Major series of the Zabbix repository; keep it in step with zabbix_version of the zabbix_server role
-zabbix_agent_series: "7.4"
+zabbix_agent_series: "8.0"
 zabbix_agent_repo_url: "https://repo.zabbix.com/zabbix/{{ zabbix_agent_series }}/stable/debian"
 # Same key as /usr/share/keyrings/zabbix.gpg of zabbix-release (4C3D 6F2C ... B533 3005)
 zabbix_agent_repo_key_url: https://repo.zabbix.com/zabbix-official-repo-apr2024.gpg

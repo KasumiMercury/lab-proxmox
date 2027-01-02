@@ -15,7 +15,7 @@
       params:
         output: [hostid, name]
         filter: { host: "{{ zabbix_host.name }}" }
-        selectInterfaces: [interfaceid, type, main, ip, port, details]
+        selectInterfaces: [interfaceid, type, main, useip, ip, dns, port, details]
         selectHostGroups: [groupid]
         selectParentTemplates: [templateid]
   register: zabbix_host_existing
@@ -85,19 +85,8 @@
         zabbix_groupids[zabbix_host.group] not in current.hostgroups | map(attribute='groupid')
         or current.parentTemplates | map(attribute='templateid') | sort != zabbix_host_templateids
 
-    - name: Create the SNMP interface of {{ zabbix_host.name }}
-      ansible.builtin.uri:
-        url: "{{ zabbix_api_url }}"
-        method: POST
-        body_format: json
-        headers: "{{ zabbix_api_headers }}"
-        body: { jsonrpc: "2.0", method: hostinterface.create, id: 1, params: "{{ zabbix_snmp_interface | combine({'hostid': current.hostid}) }}" }
-      register: zabbix_snmp_interface_create
-      failed_when: zabbix_snmp_interface_create.json.error is defined
-      changed_when: true
-      when: zabbix_host.ip is defined and current_snmp | length == 0
-
-    - name: Update the SNMP interface of {{ zabbix_host.name }}
+    # host.update replaces the interfaces: the others are sent back as they are
+    - name: Set the SNMP interface of {{ zabbix_host.name }}
       ansible.builtin.uri:
         url: "{{ zabbix_api_url }}"
         method: POST
@@ -105,15 +94,20 @@
         headers: "{{ zabbix_api_headers }}"
         body:
           jsonrpc: "2.0"
-          method: hostinterface.update
+          method: host.update
           id: 1
-          params: "{{ zabbix_snmp_interface | combine({'interfaceid': current_snmp[0].interfaceid}) }}"
+          params:
+            hostid: "{{ current.hostid }}"
+            interfaces: >-
+              {{ current.interfaces | difference(current_snmp)
+                 + [zabbix_snmp_interface | combine({'interfaceid': current_snmp[0].interfaceid} if current_snmp else {})] }}
       register: zabbix_snmp_interface_update
       failed_when: zabbix_snmp_interface_update.json.error is defined
       changed_when: true
       when: >-
-        zabbix_host.ip is defined and current_snmp | length > 0
-        and (current_snmp[0].ip != zabbix_host.ip or current_snmp[0].port != '161'
+        zabbix_host.ip is defined
+        and (current_snmp | length == 0
+             or current_snmp[0].ip != zabbix_host.ip or current_snmp[0].port != '161'
              or current_snmp[0].details.version != '2' or current_snmp[0].details.community != '{$SNMP_COMMUNITY}')
 
 # Host macros of existing hosts (new hosts got them in host.create)

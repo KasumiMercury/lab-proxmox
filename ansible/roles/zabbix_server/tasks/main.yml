@@ -99,6 +99,54 @@
 - name: Configure Zabbix through its API
   ansible.builtin.import_tasks: api.yml
 
+- name: Look up the JSON history hypertable
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - exec
+      - -T
+      - timescaledb
+      - psql
+      - -XAt
+      - -U
+      - zabbix
+      - -d
+      - zabbix
+      - -c
+      - SELECT count(*) FROM timescaledb_information.hypertables WHERE hypertable_name = 'history_json'
+    chdir: "{{ zabbix_dir }}"
+  register: zabbix_json_hypertable
+  changed_when: false
+
+# A database created by Zabbix 7.4 gets the table from the 8.0 upgrade but not the hypertable; the script skips the existing ones
+- name: Configure the JSON history hypertable
+  when: zabbix_json_hypertable.stdout == '0'
+  block:
+    - name: Stop the Zabbix server
+      community.docker.docker_compose_v2:
+        project_src: "{{ zabbix_dir }}"
+        services: [zabbix-server]
+        state: stopped
+
+    - name: Run the TimescaleDB script of the Zabbix server image
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          docker compose run --rm --no-deps -T --entrypoint cat zabbix-server
+          /usr/share/doc/zabbix-server-postgresql/postgresql/timescaledb.sql
+          | docker compose exec -T timescaledb psql -X -v ON_ERROR_STOP=1 -U zabbix -d zabbix
+        executable: /bin/bash
+        chdir: "{{ zabbix_dir }}"
+      changed_when: true
+
+  always:
+    - name: Start the Zabbix server
+      community.docker.docker_compose_v2:
+        project_src: "{{ zabbix_dir }}"
+        services: [zabbix-server]
+        state: present
+
 - name: Configure the Slack notifications
   ansible.builtin.import_tasks: slack.yml
 

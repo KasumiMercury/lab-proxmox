@@ -11,6 +11,7 @@
 - name: Install Zabbix agent 2 and lm-sensors
   ansible.builtin.apt:
     name: [zabbix-agent2, lm-sensors]
+    state: "{{ 'latest' if zabbix_agent_repo is changed else 'present' }}"
     update_cache: "{{ zabbix_agent_repo is changed }}"
 
 - name: Write the agent configuration
