@@ -10,7 +10,7 @@ victoriametrics_retention: 1y
 victoriametrics_listen_address: "{{ lan_address }}"
 
 # renovate: datasource=docker depName=victoriametrics/victoria-logs
-victorialogs_version: v1.56.0
+victorialogs_version: v1.57.0
 victorialogs_image: "victoriametrics/victoria-logs:{{ victorialogs_version }}"
 victorialogs_retention: 90d
 # journald upload endpoint for the Proxmox nodes (plus 127.0.0.1 for debugging)
