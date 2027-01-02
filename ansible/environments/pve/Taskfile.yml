@@ -54,7 +54,7 @@ tasks:
         echo "Copying {{.SRC}} to {{.HOST}}:$TMP (then sudo mv to {{.DEST}})"
         scp "{{.SRC}}" "{{.HOST}}:$TMP"
         ssh {{.HOST}} "sudo mv $TMP {{.DEST}} && sudo chmod 0644 {{.DEST}}"
-        echo "Done. In tfvars, set: cicustom = \"user=<storage_id>:snippets/$(basename {{.DEST}})\""
+        echo "Done. In tfvars, set: cloudinit_vendor_snippet = \"<storage_id>:snippets/$(basename {{.DEST}})\""
 
   talos-template:
     desc: Create the Talos VM template on the shared storage from the Image Factory nocloud image (no-op when it exists)
@@ -65,7 +65,7 @@ tasks:
       # Shared block storage: telmate (3.0.2-rc10) reuses a file storage's "<vmid>/<file>.raw" volume name for the
       # clone on local-lvm and fails, while an RBD volume name works there
       STORAGE: '{{.STORAGE | default "ceph-rbd"}}'
-      # Keep in sync with talos_version / talos_schematic_id in terraform/environments/k8s*
+      # Keep in sync with talos_version / schematic_id in terraform/environments/k8s*
       TALOS_VERSION: '{{.TALOS_VERSION | default "v1.14.8"}}'
       # Image Factory schematic with siderolabs/qemu-guest-agent only (POST the customization to factory.talos.dev/schematics)
       SCHEMATIC: '{{.SCHEMATIC | default "ce4c980550dd2ab1b17bbf2b08801c7eb59418eafe8f279833297925d67c7515"}}'
