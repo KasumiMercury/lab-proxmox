@@ -1,5 +1,5 @@
 # Talos cluster: hod = control plane (also runs workloads), netzach / yesod = workers
-# Keep the versions and schematic in sync with task proxmox:talos-template
+# Keep the versions and schematic in sync with task pve:talos-template
 talos_version      = "v1.14.8"
 kubernetes_version = "1.37.4"
 schematic_id       = "ce4c980550dd2ab1b17bbf2b08801c7eb59418eafe8f279833297925d67c7515"

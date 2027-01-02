@@ -1,0 +1,79 @@
+version: '3'
+
+includes:
+  terraform:
+    taskfile: ./terraform.yml
+    flatten: true
+    excludes: [passwords]
+    vars: { TF_ENV: '{{.TF_ENV}}' }
+
+tasks:
+  config:
+    desc: Write the kubeconfig and talosconfig of a Talos environment to ansible/artifacts/<env>.{kubeconfig,talosconfig}
+    dir: '{{.TASKFILE_DIR}}/../terraform/environments/{{.TF_ENV}}'
+    deps:
+      - init
+    cmds:
+      - |
+        touch ../../../ansible/artifacts/{{.TF_ENV}}.kubeconfig ../../../ansible/artifacts/{{.TF_ENV}}.talosconfig
+        chmod 600 ../../../ansible/artifacts/{{.TF_ENV}}.kubeconfig ../../../ansible/artifacts/{{.TF_ENV}}.talosconfig
+        terraform output -raw kubeconfig > ../../../ansible/artifacts/{{.TF_ENV}}.kubeconfig
+        terraform output -raw talosconfig > ../../../ansible/artifacts/{{.TF_ENV}}.talosconfig
+        echo "export KUBECONFIG=$(realpath ../../../ansible/artifacts/{{.TF_ENV}}.kubeconfig) TALOSCONFIG=$(realpath ../../../ansible/artifacts/{{.TF_ENV}}.talosconfig)"
+      - task: hod-config
+
+  hod-config:
+    desc: Write ansible/artifacts/<env>.hod.kubeconfig, which reaches the API through the SOCKS proxy of the tunnel task
+    dir: '{{.TASKFILE_DIR}}/..'
+    vars:
+      PORT: '{{.PORT | default "1080"}}'
+    cmds:
+      - |
+        touch ansible/artifacts/{{.TF_ENV}}.hod.kubeconfig
+        chmod 600 ansible/artifacts/{{.TF_ENV}}.hod.kubeconfig
+        yq '.clusters[].cluster.proxy-url = "socks5://127.0.0.1:{{.PORT}}"' ansible/artifacts/{{.TF_ENV}}.kubeconfig > ansible/artifacts/{{.TF_ENV}}.hod.kubeconfig
+        echo "export KUBECONFIG=$(realpath ansible/artifacts/{{.TF_ENV}}.hod.kubeconfig)"
+
+  tunnel:
+    desc: Open a SOCKS proxy (kubectl) and forward the Talos API to localhost:50000 (talosctl) through root@hod over the tailnet (Ctrl-C to stop)
+    vars:
+      PORT: '{{.PORT | default "1080"}}'
+      JUMP_HOST: '{{.JUMP_HOST | default "root@hod"}}'
+      TALOS_ENDPOINT: '{{.TALOS_ENDPOINT | default "192.168.110.181"}}'
+    cmds:
+      - ssh -N -D 127.0.0.1:{{.PORT}} -L 127.0.0.1:50000:{{.TALOS_ENDPOINT}}:50000 -o ExitOnForwardFailure=yes {{.JUMP_HOST}}
+
+  bootstrap:
+    desc: Install Cilium and Argo CD on a fresh Talos cluster (SEALED_SECRETS_KEY=<file> restores the sealed-secrets key first)
+    dir: '{{.TASKFILE_DIR}}/..'
+    deps:
+      - config
+    cmds:
+      - kubernetes/bootstrap.sh {{.TF_ENV}} {{.SEALED_SECRETS_KEY | default ""}}
+
+  argocd-password:
+    desc: Show the ArgoCD initial admin password of a fresh cluster (lab-argo turns admin off and the secret is deleted afterwards)
+    dir: '{{.TASKFILE_DIR}}/..'
+    silent: true
+    vars:
+      KUBECONFIG_FILE: 'ansible/artifacts/{{.TF_ENV}}.kubeconfig'
+    cmds:
+      - |
+        if [ ! -f "{{.KUBECONFIG_FILE}}" ]; then
+          echo "kubeconfig not found: {{.KUBECONFIG_FILE}} (run task {{.TF_ENV}}:config first)" >&2
+          exit 1
+        fi
+        PW=$(kubectl --kubeconfig "{{.KUBECONFIG_FILE}}" -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d)
+        echo "ArgoCD admin password ({{.TF_ENV}}): $PW"
+
+  argocd-ui:
+    desc: Port-forward the ArgoCD UI/API to http://localhost:8080 (Ctrl-C to stop)
+    dir: '{{.TASKFILE_DIR}}/..'
+    silent: true
+    vars:
+      KUBECONFIG_FILE: 'ansible/artifacts/{{.TF_ENV}}.kubeconfig'
+      PORT: '{{.PORT | default "8080"}}'
+    cmds:
+      - |
+        echo "ArgoCD UI: http://localhost:{{.PORT}} (user: admin, password: task {{.TF_ENV}}:argocd-password)"
+        kubectl --kubeconfig "{{.KUBECONFIG_FILE}}" -n argocd port-forward svc/argocd-server {{.PORT}}:80

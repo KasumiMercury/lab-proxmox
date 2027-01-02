@@ -1,0 +1,78 @@
+version: '3'
+
+
+tasks:
+  init:
+    desc: Initialize Terraform for the environment
+    dir: '{{.TASKFILE_DIR}}/../terraform/environments/{{.TF_ENV}}'
+    run: once
+    cmds:
+      - |
+        echo "Initializing Terraform for {{.TF_ENV}} environment..."
+        terraform init -backend-config="key=proxmox/{{.TF_ENV}}/terraform.tfstate"
+
+  terraform:
+    internal: true
+    dir: '{{.TASKFILE_DIR}}/../terraform/environments/{{.TF_ENV}}'
+    cmds:
+      - |
+        # <env>_credential.sops.json is decrypted into a FIFO for this one command, never onto the disk
+        CRED={{.TF_ENV}}_credential.sops.json
+        if [ -f "$CRED" ]; then
+          sops exec-file --filename credential.auto.tfvars.json "$CRED" 'terraform {{.ARGS}} -var-file={}'
+        else
+          terraform {{.ARGS}}
+        fi
+
+  plan:
+    desc: Plan Terraform changes for the environment
+    dir: '{{.TASKFILE_DIR}}/../terraform/environments/{{.TF_ENV}}'
+    deps:
+      - init
+    cmds:
+      - |
+        echo "Planning Terraform changes for {{.TF_ENV}} environment..."
+      - task: terraform
+        vars: { ARGS: plan }
+
+  apply:
+    desc: Apply Terraform changes for the environment
+    dir: '{{.TASKFILE_DIR}}/../terraform/environments/{{.TF_ENV}}'
+    deps:
+      - init
+    cmds:
+      - |
+        echo "Applying Terraform changes for {{.TF_ENV}} environment..."
+      - task: terraform
+        vars: { ARGS: apply }
+
+  destroy:
+    desc: Destroy Terraform resources for the environment
+    dir: '{{.TASKFILE_DIR}}/../terraform/environments/{{.TF_ENV}}'
+    deps:
+      - init
+    cmds:
+      - |
+        echo "Destroying Terraform resources for {{.TF_ENV}} environment..."
+      - task: terraform
+        vars: { ARGS: destroy }
+
+  output:
+    desc: Show Terraform outputs for the environment
+    dir: '{{.TASKFILE_DIR}}/../terraform/environments/{{.TF_ENV}}'
+    deps:
+      - init
+    cmds:
+      - |
+        echo "Terraform outputs for {{.TF_ENV}} environment:"
+        terraform output
+
+  passwords:
+    desc: Show VM passwords (sensitive output)
+    dir: '{{.TASKFILE_DIR}}/../terraform/environments/{{.TF_ENV}}'
+    deps:
+      - init
+    cmds:
+      - |
+        echo "VM passwords for {{.TF_ENV}} environment:"
+        terraform output vm_passwords

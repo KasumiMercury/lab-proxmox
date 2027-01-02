@@ -1,0 +1,9 @@
+version: '3'
+
+includes:
+  ansible:
+    taskfile: ../../../taskfiles/ansible.yml
+    flatten: true
+    vars:
+      TF_ENV: arcane
+      ANSIBLE_PLAYBOOK: '{{.ANSIBLE_PLAYBOOK | default "playbooks/setup-arcane.yml"}}'

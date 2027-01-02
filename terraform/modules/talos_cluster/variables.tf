@@ -19,7 +19,7 @@ variable "schematic_id" {
 }
 
 variable "template" {
-  description = "Proxmox VM template to clone (task proxmox:talos-template)"
+  description = "Proxmox VM template to clone (task pve:talos-template)"
   type        = string
 }
 
